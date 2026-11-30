@@ -47,7 +47,7 @@ jobs:
         run: python -m unittest discover -s .github/scripts -p '*_test.py' -v
 
       - name: Verify release extension tag selection
-        run: python3 -m unittest discover -s .github/scripts -p 'test_set_bicep_extension_tags.py'
+        run: bash .github/scripts/set_bicep_extension_tags_test.sh
 
       - name: Setup and verify bicep CLI
         run: |

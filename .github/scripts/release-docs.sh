@@ -101,7 +101,7 @@ if ! grep -Fxq 'indexName = "radapp-dev"' config.toml; then
   exit 1
 fi
 
-python3 .github/scripts/set_bicep_extension_tags.py "${VERSION_NUMBER}"
+bash .github/scripts/set_bicep_extension_tags.sh "${VERSION_NUMBER}"
 
 # Only release configuration belongs in this commit.
 git add -- config.toml bicepconfig.json

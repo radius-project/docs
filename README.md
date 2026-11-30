@@ -33,10 +33,10 @@ The lockfile supplies Hugo and Dart Sass; no global installation is needed. Afte
 
 ### Validate Bicep configuration
 
-From the repository root, run the release tag-selection tests:
+From the repository root, run the Bash release tag-selection tests (requires `jq`):
 
 ```sh
-python3 -m unittest discover -s .github/scripts -p 'test_set_bicep_extension_tags.py'
+bash .github/scripts/set_bicep_extension_tags_test.sh
 ```
 
 The root `bicepconfig.json` uses the development `edge` tags. New docs releases are generated from the current `edge` source configuration: the release script selects the `major.minor` channel for stable releases and the full version for release candidates. It updates tags only on canonical GHCR development references, preserving explicit stable tags, manifest pins, existing ACR contracts, custom registries, and local extensions. The existing version-only release dispatch is unchanged; no minor-version cutoff decides the registry. Previously published 0.62 docs and applications retain ACR.

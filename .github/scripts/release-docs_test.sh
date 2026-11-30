@@ -125,7 +125,7 @@ run_case() {
     local before status=0 output bot_name=radius-release site_root=https://docs.radapp.io
 
     mkdir -p "${repo}/.github/scripts"
-    cp "${SCRIPT_DIR}/set_bicep_extension_tags.py" "${SCRIPT_DIR}/validate_semver.py" "${repo}/.github/scripts/"
+    cp "${SCRIPT_DIR}/set_bicep_extension_tags.sh" "${repo}/.github/scripts/"
     git -C "${repo}" init -q -b edge
     git -C "${repo}" config user.name "Release fixture"
     git -C "${repo}" config user.email fixture@example.test
@@ -205,7 +205,6 @@ EOF
     output="$(
         cd "${repo}"
         PATH="${TEST_ROOT}/bin:${PATH}" GH_TOKEN=fixture-token \
-            PYTHONDONTWRITEBYTECODE=1 \
             GITHUB_REPOSITORY=radius-project/docs BOT_NAME="${bot_name}" \
             BOT_EMAIL='294554884+radius-release[bot]@users.noreply.github.com' \
             REQUEST_LOG="${root}/requests" SCENARIO="${scenario}" TEST_RELEASE_VERSION="${version}" \
