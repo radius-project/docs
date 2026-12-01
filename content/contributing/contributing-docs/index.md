@@ -603,6 +603,15 @@ Run `bash .github/scripts/release-docs_test.sh` from the repository root to chec
 
 To preview a version's release configuration in a clean checkout, run `bash .github/scripts/release-docs.sh --dry-run 0.63.0-rc.1`. The flag must come before the version, and the version must be valid semantic versioning. The dry run needs no credentials and makes no GitHub API calls. It stages the updated configuration so you can inspect it or build the site; discard it with `git restore --staged --worktree .`.
 
+The script needs GNU `sed`, as on the release runners. On macOS, the built-in `sed` fails with `command c expects \ followed by text`. Install GNU `sed` with Homebrew and put it first on `PATH` for the command:
+
+```sh
+brew install gnu-sed
+PATH="$(brew --prefix gnu-sed)/libexec/gnubin:$PATH" bash .github/scripts/release-docs.sh --dry-run 0.63.0-rc.1
+```
+
+The test script also needs GNU `base64`. To run it on macOS, also run `brew install coreutils` and add `$(brew --prefix coreutils)/libexec/gnubin` to the front of `PATH` the same way.
+
 ### Keep the sample application in sync
 
 The Getting Started tutorial embeds the Radius Demo application (`app.bicep` and `app-redis.bicep`) directly from the [`radius-project/samples`](https://github.com/radius-project/samples) repository so the docs never drift from the real, tested sample. The files are vendored into this repo under `static/samples/demo/`. Hugo publishes them under each version's base URL, for example `https://docs.radapp.io/latest/samples/demo/app.bicep`.
