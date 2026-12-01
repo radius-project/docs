@@ -585,15 +585,23 @@ This section covers routine Radius docs maintainer and approver responsibilities
 
 ### Branch guidance
 
-Target `edge`, the default branch, for documentation changes. During a final release, the [core Radius release coordinator](https://github.com/radius-project/radius/blob/main/.github/scripts/coordinate-release.mjs) dispatches `release.yaml` on `edge` with the release version. The resulting `vMAJOR.MINOR` branch is the source for stable docs. To correct a published release, backport the relevant fix rather than merging the release branch back into `edge`.
+Target `edge`, the default branch, for documentation changes. Release branches are never merged back into `edge`, either manually or by a workflow.
+
+For each release candidate, the [core Radius release coordinator](https://github.com/radius-project/radius/blob/main/.github/scripts/coordinate-release.mjs) dispatches [Validate release docs](https://github.com/radius-project/docs/actions/workflows/validate-release.yaml) on `edge` with the release candidate version. The run validates the exact `edge` commit it starts from. It applies that version's release configuration locally, then builds the site with that configuration and the Radius Swagger files from the matching `v<version>` tag. The run is read-only: it creates no commits or branches, deploys nothing, and updates no search index. The coordinator records the validated commit as the docs snapshot for the release.
+
+For the final release, the coordinator dispatches `release.yaml` on `edge` with the release version and the snapshot validated for the last release candidate. The resulting `vMAJOR.MINOR` branch contains that snapshot plus one release configuration commit, and it is the source for stable docs. Changes merged into `edge` after the snapshot are not part of the release.
+
+To fix a supported release, merge the fix into `edge` first, then open a separate pull request that backports it to `vX.Y`.
 
 ### Release commit signing
 
-The [Release docs workflow](https://github.com/radius-project/docs/actions/workflows/release.yaml) runs from `edge`. Like samples publication, it creates the release configuration commit through the GitHub API with the release App token and without overriding the commit's author, committer, or signature. The script retains the checked-out source as its parent, verifies the generated tree, includes the App's DCO sign-off, and requires GitHub to report the commit as verified before creating or fast-forwarding `vX.Y`. The default branch stays `edge`. Publishing a new stable channel updates `latest/` on GitHub Pages; it does not replace `edge/`. No separate private commit-signing key is required.
+The [Release docs workflow](https://github.com/radius-project/docs/actions/workflows/release.yaml) runs from `edge`. It requires a full commit SHA that is reachable from `edge` and checks out that commit rather than the current `edge` tip. Like samples publication, it creates the release configuration commit through the GitHub API with the release App token and without overriding the commit's author, committer, or signature. The script makes the snapshot the commit's only parent, verifies the generated tree, includes the App's DCO sign-off, and requires GitHub to report the commit as verified before creating or fast-forwarding `vX.Y`. The default branch stays `edge`. Publishing a new stable channel updates `latest/` on GitHub Pages; it does not replace `edge/`. No separate private commit-signing key is required.
 
 An unsigned historical commit cannot become verified without changing its commit ID. This workflow fix does not rewrite published branches or make older commits verified; do not force-push a release branch to change a badge. New executions must use the updated workflow on `edge`, rather than rerunning an older workflow revision.
 
 Run `bash .github/scripts/release-docs_test.sh` from the repository root to check configuration changes and publication guards using temporary Git repositories and fake API responses. The website build runs the same check without release credentials. It tests the script's behavior, not live GitHub signing or deployment.
+
+To preview a version's release configuration in a clean checkout, run `bash .github/scripts/release-docs.sh --dry-run 0.63.0-rc.1`. The dry run needs no credentials and makes no GitHub API calls. It stages the updated configuration so you can inspect it or build the site; discard it with `git restore --staged --worktree .`.
 
 ### Keep the sample application in sync
 
@@ -616,7 +624,7 @@ git add static/samples/demo
 git commit -s -m "Sync sample app from radius-project/samples"
 ```
 
-Set `GITHUB_TOKEN` first if you hit the GitHub API rate limit. Final release branches inherit the samples vendored on `edge`. If those samples need a release-specific correction, run the script on the release branch and submit the update for review.
+Set `GITHUB_TOKEN` first if you hit the GitHub API rate limit. Final release branches inherit the samples vendored in the released `edge` snapshot. If those samples need a release-specific correction, run the script on the release branch and submit the update for review.
 
 ### References
 

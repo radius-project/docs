@@ -18,6 +18,14 @@
 
 set -euo pipefail
 
+# --dry-run applies and checks the release configuration in this checkout, then
+# stops before any GitHub API call. Release candidate validation uses it.
+DRY_RUN=false
+if [[ "${1:-}" == --dry-run ]]; then
+  DRY_RUN=true
+  shift
+fi
+
 VERSION_NUMBER="${1:-}" # (e.g. 0.1.0)
 
 if [[ -z "${VERSION_NUMBER}" ]]; then
@@ -25,7 +33,7 @@ if [[ -z "${VERSION_NUMBER}" ]]; then
   exit 1
 fi
 
-if [[ -z "${GITHUB_REPOSITORY:-}" || -z "${GH_TOKEN:-}" ||
+if [[ "${DRY_RUN}" == false ]] && [[ -z "${GITHUB_REPOSITORY:-}" || -z "${GH_TOKEN:-}" ||
   -z "${BOT_NAME:-}" || -z "${BOT_EMAIL:-}" ]]; then
   echo "Error: GITHUB_REPOSITORY, GH_TOKEN, BOT_NAME, and BOT_EMAIL must be set."
   exit 1
@@ -45,7 +53,11 @@ echo "Version: ${VERSION}"
 echo "Channel: ${CHANNEL}"
 echo "Channel version: ${CHANNEL_VERSION}"
 
-echo "Creating release branch for ${GITHUB_REPOSITORY}..."
+if [[ "${DRY_RUN}" == true ]]; then
+  echo "Checking the release configuration without publishing (dry run)..."
+else
+  echo "Creating release branch for ${GITHUB_REPOSITORY}..."
+fi
 
 if [[ -n "$(git status --porcelain)" ]]; then
   echo "Error: Release publication requires a clean docs checkout."
@@ -106,6 +118,12 @@ git add -- config.toml
 if git diff --cached --quiet; then
   echo "Error: No changes to commit for ${CHANNEL_VERSION}."
   exit 1
+fi
+
+if [[ "${DRY_RUN}" == true ]]; then
+  git --no-pager diff --cached
+  echo "Dry run: the release configuration for ${VERSION} applies cleanly. No GitHub API calls were made."
+  exit 0
 fi
 
 BLOB_SHA="$(base64 --wrap=0 config.toml |

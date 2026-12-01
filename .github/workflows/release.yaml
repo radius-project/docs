@@ -10,6 +10,11 @@ on:
         required: true
         default: ""
         type: string
+      commit:
+        description: Full SHA of the edge docs snapshot that Validate release docs checked for this release
+        required: true
+        default: ""
+        type: string
 
 permissions: {}
 
@@ -19,8 +24,37 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
-      contents: read # required by actions/create-github-app-token
+      contents: read # check out and verify the edge history
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: edge
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Ensure inputs.version is valid semver
+        run: |
+          python .github/scripts/validate_semver.py "${INPUT_VERSION}"
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+
+      # Publish the validated snapshot, never the current edge tip. Verify it
+      # before running any of its code or requesting a write token.
+      - name: Check out the validated docs snapshot
+        run: |
+          if [[ ! "${INPUT_COMMIT}" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::inputs.commit must be a full 40-character lowercase commit SHA."
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "${INPUT_COMMIT}" origin/edge; then
+            echo "::error::Commit ${INPUT_COMMIT} is not reachable from origin/edge."
+            exit 1
+          fi
+          git checkout --quiet --detach "${INPUT_COMMIT}"
+          echo "Releasing docs snapshot $(git rev-parse HEAD)."
+        env:
+          INPUT_COMMIT: ${{ inputs.commit }}
+
       # Generate a short-lived installation token scoped to this repository.
       # Requires RADIUS_RELEASE_BOT installed on radius-project/docs with:
       #   Contents: Read & Write
@@ -42,18 +76,8 @@ jobs:
         with:
           bot-slug-name: ${{ steps.app-token.outputs.app-slug }}
 
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          token: ${{ steps.app-token.outputs.token }}
-          ref: edge
-          persist-credentials: false
-
-      - name: Ensure inputs.version is valid semver
-        run: |
-          python .github/scripts/validate_semver.py "${INPUT_VERSION}"
-        env:
-          INPUT_VERSION: ${{ inputs.version }}
-
+      # The release commit's only parent is the snapshot, and it changes only
+      # release configuration.
       - name: Release docs
         run: |
           .github/scripts/release-docs.sh "${INPUT_VERSION}"

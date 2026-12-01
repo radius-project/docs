@@ -231,6 +231,108 @@ EOF
     printf 'PASS: %s\n' "${scenario}"
 }
 
+# The dry run must apply the release configuration without credentials or any
+# GitHub API call, and leave HEAD and the branch untouched.
+run_dry_run_case() {
+    local scenario="$1"
+    local expected="$2"
+    local version="${3-0.63.0-rc.1}"
+    local root="${TEST_ROOT}/${scenario}"
+    local repo="${root}/checkout"
+    local before status=0 output
+
+    # Copy the release helpers too, so the dry run can run any of them.
+    mkdir -p "${repo}/.github/scripts"
+    cp "${SCRIPT_DIR}"/*.sh "${repo}/.github/scripts/"
+    git -C "${repo}" init -q -b edge
+    git -C "${repo}" config user.name "Release fixture"
+    git -C "${repo}" config user.email fixture@example.test
+    git -C "${repo}" config commit.gpgsign false
+    git -C "${repo}" config core.autocrlf false
+    cat > "${repo}/config.toml" << 'EOF'
+baseURL = "https://docs.radapp.io/edge/"
+version_menu = "edge"
+name = "latest"
+version = "edge"
+github_branch = "edge"
+chart_version = "0.62.0"
+indexName = "radapp-dev-edge"
+title = "Unrelated configuration"
+EOF
+    cat > "${repo}/bicepconfig.json" << 'EOF'
+{
+  "experimentalFeaturesEnabled": {"ociEnabled": true},
+  "extensions": {
+    "radius": "br:ghcr.io/radius-project/bicep-types-radius:edge",
+    "aws": "br:ghcr.io/radius-project/bicep-types-aws:edge"
+  }
+}
+EOF
+    if [[ "${scenario}" == dry-run-drift ]]; then
+        sed -i '/^chart_version/d' "${repo}/config.toml"
+    fi
+    printf 'Existing documentation\n' > "${repo}/README.md"
+    git -C "${repo}" add .
+    git -C "${repo}" commit -qm fixture
+    before="$(git -C "${repo}" rev-parse HEAD)"
+    if [[ "${scenario}" == dry-run-dirty ]]; then
+        printf 'Uncommitted user change\n' >> "${repo}/README.md"
+    fi
+    : > "${root}/requests"
+    output="$(
+        cd "${repo}"
+        env -u GH_TOKEN -u GITHUB_REPOSITORY -u BOT_NAME -u BOT_EMAIL \
+            PATH="${TEST_ROOT}/bin:${PATH}" REQUEST_LOG="${root}/requests" SCENARIO="${scenario}" \
+            bash "${SCRIPT_DIR}/release-docs.sh" --dry-run ${version:+"${version}"} 2>&1
+    )" || status=$?
+    if [[ "${expected}" == success ]]; then
+        [[ "${status}" == 0 ]] || {
+            echo "${output}" >&2
+            return 1
+        }
+        grep -Fq 'No GitHub API calls were made' <<< "${output}"
+        for line in 'baseURL = "https://docs.radapp.io/latest/"' 'version_menu = "latest (0.63)"' \
+            'name = "latest (0.63)"' 'version = "v0.63"' 'github_branch = "v0.63"' \
+            "chart_version = \"${version}\"" 'indexName = "radapp-dev"' \
+            'title = "Unrelated configuration"'; do
+            grep -Fxq "${line}" "${repo}/config.toml"
+        done
+        git -C "${repo}" diff --cached --name-only | grep -Fxq config.toml
+        # Everything the dry run changed is staged for the site build to use.
+        git -C "${repo}" diff --quiet
+    else
+        [[ "${status}" != 0 ]] || {
+            echo "${scenario} unexpectedly succeeded" >&2
+            return 1
+        }
+        if grep -Fq 'Dry run:' <<< "${output}"; then
+            echo "${scenario} reported a successful dry run" >&2
+            return 1
+        fi
+        case "${scenario}" in
+        dry-run-dirty) grep -Fq 'requires a clean docs checkout' <<< "${output}" ;;
+        dry-run-drift) grep -Fq "expected line for 'chart_version'" <<< "${output}" ;;
+        dry-run-missing-version) grep -Fq 'VERSION_NUMBER is not set' <<< "${output}" ;;
+        esac
+    fi
+    [[ ! -s "${root}/requests" ]] || {
+        echo "${scenario} called the GitHub API:" >&2
+        cat "${root}/requests" >&2
+        return 1
+    }
+    [[ "$(git -C "${repo}" rev-parse HEAD)" == "${before}" ]]
+    [[ "$(git -C "${repo}" branch --show-current)" == edge ]]
+    printf 'PASS: %s\n' "${scenario}"
+}
+
+run_dry_run_case dry-run-rc success
+run_dry_run_case dry-run-final success 0.63.0
+run_dry_run_case dry-run-dirty failure
+run_dry_run_case dry-run-drift failure
+run_dry_run_case dry-run-missing-version failure ""
+
+echo "Docs release dry-run tests passed (5 cases)."
+
 run_case create success
 run_case existing success
 run_case formatted success
