@@ -1,0 +1,96 @@
+# yaml-language-server: $schema=https://www.schemastore.org/github-workflow.json
+---
+name: Validate release docs
+
+# The core Radius release coordinator dispatches this workflow on edge for each
+# release candidate and records the run's head_sha as the docs snapshot that the
+# final release publishes. It never writes to the repository, deploys Pages, or
+# updates search indices.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Radius release candidate version supplied by the core release coordinator (e.g. 0.63.0-rc.1)
+        required: true
+        default: ""
+        type: string
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  validate-release-docs:
+    name: Validate release docs
+    if: github.ref == 'refs/heads/edge'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      HUGO_ENVIRONMENT: production
+    steps:
+      # Validate exactly the dispatched commit, even if edge has moved since.
+      - name: Check out the docs snapshot
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Ensure inputs.version is valid semver
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: python3 .github/scripts/validate_semver.py "${INPUT_VERSION}"
+
+      - name: Check out the snapshot for the release configuration
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          path: release-docs
+          persist-credentials: false
+
+      - name: Apply the release configuration without publishing
+        working-directory: release-docs
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          if [[ "$(git rev-parse HEAD)" != "${GITHUB_SHA}" ]]; then
+            echo "::error::Expected snapshot ${GITHUB_SHA}, found $(git rev-parse HEAD)."
+            exit 1
+          fi
+          bash .github/scripts/release-docs.sh --dry-run "${INPUT_VERSION}"
+
+      - name: Check out release Swagger sources
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: radius-project/radius
+          ref: refs/tags/v${{ inputs.version }}
+          path: radius-release
+          sparse-checkout: swagger
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      # Build the combined site as Publish will after the final release, with the
+      # snapshot as both channels. Both use the release Swagger, so the result
+      # depends only on the snapshot and the release tag. Search stays local.
+      - name: Build the docs site with the release configuration
+        env:
+          HUGO_CACHEDIR: ${{ runner.temp }}/hugo-cache
+        run: |
+          cp -R radius-release/swagger static/
+          cp -R radius-release/swagger release-docs/static/
+          npm ci
+          npm ci --prefix release-docs
+          python3 .github/scripts/build_pages.py http://localhost:8000 . release-docs public

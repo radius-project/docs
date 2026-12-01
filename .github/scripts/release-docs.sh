@@ -18,6 +18,20 @@
 
 set -euo pipefail
 
+# --dry-run applies and checks the release configuration in this checkout, then
+# stops before any GitHub API call. Release candidate validation uses it.
+DRY_RUN=false
+if [[ "${1:-}" == --dry-run ]]; then
+  DRY_RUN=true
+  shift
+fi
+
+# A misplaced flag must not turn a preview into a publication.
+if [[ $# -gt 1 ]]; then
+  echo "Error: Unexpected arguments. Usage: release-docs.sh [--dry-run] <version>"
+  exit 1
+fi
+
 VERSION_NUMBER="${1:-}" # (e.g. 0.1.0)
 
 if [[ -z "${VERSION_NUMBER}" ]]; then
@@ -25,7 +39,16 @@ if [[ -z "${VERSION_NUMBER}" ]]; then
   exit 1
 fi
 
-if [[ -z "${GITHUB_REPOSITORY:-}" || -z "${GH_TOKEN:-}" ||
+# Match validate_semver.py so a dry run accepts only versions a release accepts.
+NUMBER='(0|[1-9][0-9]*)'
+IDENTIFIER='(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)'
+SEMVER="^${NUMBER}\.${NUMBER}\.${NUMBER}(-${IDENTIFIER}(\.${IDENTIFIER})*)?(\+[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$"
+if [[ ! "${VERSION_NUMBER}" =~ ${SEMVER} ]]; then
+  printf 'Error: %q is not a valid semantic version.\n' "${VERSION_NUMBER}"
+  exit 1
+fi
+
+if [[ "${DRY_RUN}" == false ]] && [[ -z "${GITHUB_REPOSITORY:-}" || -z "${GH_TOKEN:-}" ||
   -z "${BOT_NAME:-}" || -z "${BOT_EMAIL:-}" ]]; then
   echo "Error: GITHUB_REPOSITORY, GH_TOKEN, BOT_NAME, and BOT_EMAIL must be set."
   exit 1
@@ -45,7 +68,11 @@ echo "Version: ${VERSION}"
 echo "Channel: ${CHANNEL}"
 echo "Channel version: ${CHANNEL_VERSION}"
 
-echo "Creating release branch for ${GITHUB_REPOSITORY}..."
+if [[ "${DRY_RUN}" == true ]]; then
+  echo "Checking the release configuration without publishing (dry run)..."
+else
+  echo "Creating release branch for ${GITHUB_REPOSITORY}..."
+fi
 
 if [[ -n "$(git status --porcelain)" ]]; then
   echo "Error: Release publication requires a clean docs checkout."
@@ -101,21 +128,66 @@ if ! grep -Fxq 'indexName = "radapp-dev"' config.toml; then
   exit 1
 fi
 
+bash .github/scripts/set_bicep_extension_tags.sh "${VERSION_NUMBER}"
+
 # Only release configuration belongs in this commit.
-git add -- config.toml
+git add -- config.toml bicepconfig.json
 if git diff --cached --quiet; then
   echo "Error: No changes to commit for ${CHANNEL_VERSION}."
   exit 1
 fi
 
+if [[ "${DRY_RUN}" == true ]]; then
+  git --no-pager diff --cached
+  echo "Dry run: the release configuration for ${VERSION} applies cleanly. No GitHub API calls were made."
+  exit 0
+fi
+
+# Look up vX.Y before creating anything. A rerun after a lost response must
+# reuse the release it already published: a new sibling commit could never
+# fast-forward. A failed lookup is not evidence that the branch is absent.
+# shellcheck disable=SC2016 # $owner, $name, and $ref are GraphQL variables.
+PUBLISHED="$(gh api graphql -f owner="${GITHUB_REPOSITORY%%/*}" -f name="${GITHUB_REPOSITORY#*/}" \
+  -f ref="refs/heads/${CHANNEL_VERSION}" -f query='
+    query($owner: String!, $name: String!, $ref: String!) {
+      repository(owner: $owner, name: $name) {
+        ref(qualifiedName: $ref) {
+          target {
+            ... on Commit { oid tree { oid } parents(first: 2) { nodes { oid } } signature { isValid } }
+          }
+        }
+      }
+    }')"
+if ! jq --exit-status '.data.repository | type == "object"' <<< "${PUBLISHED}" > /dev/null; then
+  echo "Error: Could not look up ${CHANNEL_VERSION} in ${GITHUB_REPOSITORY}."
+  exit 1
+fi
+EXISTS="$(jq --raw-output '.data.repository.ref != null' <<< "${PUBLISHED}")"
+if jq --exit-status --arg parent "${BASE_SHA}" --arg tree "$(git write-tree)" '
+  .data.repository.ref.target as $tip
+  | $tip != null and [$tip.parents.nodes[]?.oid] == [$parent] and
+    $tip.tree.oid == $tree and $tip.signature.isValid == true
+' <<< "${PUBLISHED}" > /dev/null; then
+  echo "Docs for ${VERSION} are already published to ${CHANNEL_VERSION} as verified commit $(jq --raw-output '.data.repository.ref.target.oid' <<< "${PUBLISHED}")."
+  exit 0
+fi
+
 BLOB_SHA="$(base64 --wrap=0 config.toml |
+  jq --raw-input --slurp '{content: ., encoding: "base64"}' |
+  gh api --method POST "repos/${GITHUB_REPOSITORY}/git/blobs" --input - --jq '.sha')"
+BICEP_BLOB_SHA="$(base64 --wrap=0 bicepconfig.json |
   jq --raw-input --slurp '{content: ., encoding: "base64"}' |
   gh api --method POST "repos/${GITHUB_REPOSITORY}/git/blobs" --input - --jq '.sha')"
 TREE_SHA="$(jq --null-input \
   --arg base_tree "$(git rev-parse "${BASE_SHA}^{tree}")" \
   --arg mode "$(git ls-files --stage -- config.toml | awk '{print $1}')" \
   --arg sha "${BLOB_SHA}" \
-  '{base_tree: $base_tree, tree: [{path: "config.toml", mode: $mode, type: "blob", sha: $sha}]}' |
+  --arg bicep_mode "$(git ls-files --stage -- bicepconfig.json | awk '{print $1}')" \
+  --arg bicep_sha "${BICEP_BLOB_SHA}" \
+  '{base_tree: $base_tree, tree: [
+    {path: "config.toml", mode: $mode, type: "blob", sha: $sha},
+    {path: "bicepconfig.json", mode: $bicep_mode, type: "blob", sha: $bicep_sha}
+  ]}' |
   gh api --method POST "repos/${GITHUB_REPOSITORY}/git/trees" --input - --jq '.sha')"
 if [[ "${TREE_SHA}" != "$(git write-tree)" ]]; then
   echo "Error: GitHub tree ${TREE_SHA} does not match the local release configuration."
@@ -135,10 +207,7 @@ if [[ ! "${COMMIT_SHA}" =~ ^[0-9a-f]{40}$ ]] ||
   exit 1
 fi
 
-# A failed lookup is not evidence that the branch is absent.
-REFERENCES="$(gh api "repos/${GITHUB_REPOSITORY}/git/matching-refs/heads/${CHANNEL_VERSION}")"
-EXISTS="$(jq --raw-output --arg ref "refs/heads/${CHANNEL_VERSION}" \
-  'any(.[]; .ref == $ref)' <<< "${REFERENCES}")"
+# Any other existing tip must be an ancestor; GitHub rejects anything else.
 if [[ "${EXISTS}" == true ]]; then
   gh api --method PATCH "repos/${GITHUB_REPOSITORY}/git/refs/heads/${CHANNEL_VERSION}" \
     -f sha="${COMMIT_SHA}" -F force=false --silent
