@@ -26,10 +26,25 @@ if [[ "${1:-}" == --dry-run ]]; then
   shift
 fi
 
+# A misplaced flag must not turn a preview into a publication.
+if [[ $# -gt 1 ]]; then
+  echo "Error: Unexpected arguments. Usage: release-docs.sh [--dry-run] <version>"
+  exit 1
+fi
+
 VERSION_NUMBER="${1:-}" # (e.g. 0.1.0)
 
 if [[ -z "${VERSION_NUMBER}" ]]; then
   echo "Error: VERSION_NUMBER is not set."
+  exit 1
+fi
+
+# Match validate_semver.py so a dry run accepts only versions a release accepts.
+NUMBER='(0|[1-9][0-9]*)'
+IDENTIFIER='(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)'
+SEMVER="^${NUMBER}\.${NUMBER}\.${NUMBER}(-${IDENTIFIER}(\.${IDENTIFIER})*)?(\+[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$"
+if [[ ! "${VERSION_NUMBER}" =~ ${SEMVER} ]]; then
+  printf 'Error: %q is not a valid semantic version.\n' "${VERSION_NUMBER}"
   exit 1
 fi
 
@@ -126,6 +141,35 @@ if [[ "${DRY_RUN}" == true ]]; then
   exit 0
 fi
 
+# Look up vX.Y before creating anything. A rerun after a lost response must
+# reuse the release it already published: a new sibling commit could never
+# fast-forward. A failed lookup is not evidence that the branch is absent.
+# shellcheck disable=SC2016 # $owner, $name, and $ref are GraphQL variables.
+PUBLISHED="$(gh api graphql -f owner="${GITHUB_REPOSITORY%%/*}" -f name="${GITHUB_REPOSITORY#*/}" \
+  -f ref="refs/heads/${CHANNEL_VERSION}" -f query='
+    query($owner: String!, $name: String!, $ref: String!) {
+      repository(owner: $owner, name: $name) {
+        ref(qualifiedName: $ref) {
+          target {
+            ... on Commit { oid tree { oid } parents(first: 2) { nodes { oid } } signature { isValid } }
+          }
+        }
+      }
+    }')"
+if ! jq --exit-status '.data.repository | type == "object"' <<< "${PUBLISHED}" > /dev/null; then
+  echo "Error: Could not look up ${CHANNEL_VERSION} in ${GITHUB_REPOSITORY}."
+  exit 1
+fi
+EXISTS="$(jq --raw-output '.data.repository.ref != null' <<< "${PUBLISHED}")"
+if jq --exit-status --arg parent "${BASE_SHA}" --arg tree "$(git write-tree)" '
+  .data.repository.ref.target as $tip
+  | $tip != null and [$tip.parents.nodes[]?.oid] == [$parent] and
+    $tip.tree.oid == $tree and $tip.signature.isValid == true
+' <<< "${PUBLISHED}" > /dev/null; then
+  echo "Docs for ${VERSION} are already published to ${CHANNEL_VERSION} as verified commit $(jq --raw-output '.data.repository.ref.target.oid' <<< "${PUBLISHED}")."
+  exit 0
+fi
+
 BLOB_SHA="$(base64 --wrap=0 config.toml |
   jq --raw-input --slurp '{content: ., encoding: "base64"}' |
   gh api --method POST "repos/${GITHUB_REPOSITORY}/git/blobs" --input - --jq '.sha')"
@@ -153,10 +197,7 @@ if [[ ! "${COMMIT_SHA}" =~ ^[0-9a-f]{40}$ ]] ||
   exit 1
 fi
 
-# A failed lookup is not evidence that the branch is absent.
-REFERENCES="$(gh api "repos/${GITHUB_REPOSITORY}/git/matching-refs/heads/${CHANNEL_VERSION}")"
-EXISTS="$(jq --raw-output --arg ref "refs/heads/${CHANNEL_VERSION}" \
-  'any(.[]; .ref == $ref)' <<< "${REFERENCES}")"
+# Any other existing tip must be an ancestor; GitHub rejects anything else.
 if [[ "${EXISTS}" == true ]]; then
   gh api --method PATCH "repos/${GITHUB_REPOSITORY}/git/refs/heads/${CHANNEL_VERSION}" \
     -f sha="${COMMIT_SHA}" -F force=false --silent

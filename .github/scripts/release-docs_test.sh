@@ -33,7 +33,7 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 printf '%s %s\n' "${method}" "${endpoint}" >> "${REQUEST_LOG}"
-[[ "${endpoint}" == repos/radius-project/docs/* ]] || exit 1
+[[ "${endpoint}" == repos/radius-project/docs/* || "${endpoint}" == graphql ]] || exit 1
 payload=""
 if [[ "${input}" == true ]]; then payload="$(cat)"; fi
 case "${method} ${endpoint}" in
@@ -79,15 +79,29 @@ case "${method} ${endpoint}" in
                 '{sha:$sha,verification:{verified:$verified,reason:$reason}}'
         fi
         ;;
-    "GET repos/radius-project/docs/git/matching-refs/heads/v0.63")
+    # gh sends GraphQL as POST; the stub records only the endpoint.
+    "GET graphql")
+        [[ "${fields}" == *$'owner=radius-project\n'* && "${fields}" == *$'name=docs\n'* ]]
+        [[ "${fields}" == *$'ref=refs/heads/v0.63\n'* ]]
         if [[ "${SCENARIO}" == lookup-error ]]; then
             echo "injected branch lookup failure" >&2; exit 42
         fi
-        if [[ "${SCENARIO}" == existing || "${SCENARIO}" == update-error ]]; then
-            printf '[{"ref":"refs/heads/v0.63"}]\n'
-        else
-            printf '[{"ref":"refs/heads/v0.630"}]\n'
-        fi
+        # A published tip matches when its only parent is the checkout and its
+        # tree is the staged release configuration.
+        parent="$(git rev-parse HEAD)" tree="$(git write-tree)" valid=true
+        case "${SCENARIO}" in
+            published) ;;
+            existing | update-error | published-other-parent) parent="$(printf 'b%.0s' {1..40})" ;;
+            published-other-tree) tree="$(printf 'c%.0s' {1..40})" ;;
+            published-unverified) valid=false ;;
+            lookup-incomplete) printf '{"data":{"repository":null}}\n'; exit 0 ;;
+            *) printf '{"data":{"repository":{"ref":null}}}\n'; exit 0 ;;
+        esac
+        jq -n --arg parent "${parent}" --arg tree "${tree}" --argjson valid "${valid}" '
+            {data:{repository:{ref:{target:{
+                oid:"dddddddddddddddddddddddddddddddddddddddd", tree:{oid:$tree},
+                parents:{nodes:[{oid:$parent}]}, signature:{isValid:$valid}
+            }}}}}'
         ;;
     "POST repos/radius-project/docs/git/refs")
         [[ "${fields}" == *$'ref=refs/heads/v0.63\n'* ]]
@@ -96,7 +110,7 @@ case "${method} ${endpoint}" in
     "PATCH repos/radius-project/docs/git/refs/heads/v0.63")
         [[ "${fields}" == *$'force=false\n'* ]]
         [[ "${fields}" == *$'sha=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n'* ]]
-        if [[ "${SCENARIO}" == update-error ]]; then
+        if [[ "${SCENARIO}" == update-error || "${SCENARIO}" == published-* ]]; then
             echo "non-fast-forward branch update rejected" >&2; exit 42
         fi
         ;;
@@ -209,7 +223,7 @@ EOF
         case "${scenario}" in
         unsigned | missing-verification | invalid-sha)
             grep -Fq 'GitHub did not verify release commit' <<< "${output}"
-            if grep -Fq 'GET repos/radius-project/docs/git/matching-refs' "${root}/requests"; then
+            if [[ "$(tail -n 1 "${root}/requests")" != 'POST repos/radius-project/docs/git/commits' ]]; then
                 echo "${scenario} continued after verification failure" >&2
                 return 1
             fi
@@ -231,17 +245,10 @@ EOF
     printf 'PASS: %s\n' "${scenario}"
 }
 
-# The dry run must apply the release configuration without credentials or any
-# GitHub API call, and leave HEAD and the branch untouched.
-run_dry_run_case() {
-    local scenario="$1"
-    local expected="$2"
-    local version="${3-0.63.0-rc.1}"
-    local root="${TEST_ROOT}/${scenario}"
-    local repo="${root}/checkout"
-    local before status=0 output
-
-    # Copy the release helpers too, so the dry run can run any of them.
+# Fixture for the dry-run and published-release cases: an edge checkout with the
+# release helpers, so the script can run any of them.
+new_checkout() {
+    local repo="$1"
     mkdir -p "${repo}/.github/scripts"
     cp "${SCRIPT_DIR}"/*.sh "${repo}/.github/scripts/"
     git -C "${repo}" init -q -b edge
@@ -268,12 +275,36 @@ EOF
   }
 }
 EOF
+    printf 'Existing documentation\n' > "${repo}/README.md"
+}
+
+commit_checkout() {
+    git -C "$1" add .
+    git -C "$1" commit -qm fixture
+}
+
+# The dry run must apply the release configuration without credentials or any
+# GitHub API call, and leave HEAD and the branch untouched.
+run_dry_run_case() {
+    local scenario="$1"
+    local expected="$2"
+    local version="${3-0.63.0-rc.1}"
+    local root="${TEST_ROOT}/${scenario}"
+    local repo="${root}/checkout"
+    local before status=0 output
+    local -a args=(--dry-run ${version:+"${version}"})
+    local -a credentials=(-u GH_TOKEN -u GITHUB_REPOSITORY -u BOT_NAME -u BOT_EMAIL)
+
+    new_checkout "${repo}"
     if [[ "${scenario}" == dry-run-drift ]]; then
         sed -i '/^chart_version/d' "${repo}/config.toml"
+    elif [[ "${scenario}" == dry-run-trailing-flag ]]; then
+        # With release credentials present, a misplaced flag must not publish.
+        args=("${version}" --dry-run)
+        credentials=(GH_TOKEN=fixture-token GITHUB_REPOSITORY=radius-project/docs BOT_NAME=radius-release
+            'BOT_EMAIL=294554884+radius-release[bot]@users.noreply.github.com')
     fi
-    printf 'Existing documentation\n' > "${repo}/README.md"
-    git -C "${repo}" add .
-    git -C "${repo}" commit -qm fixture
+    commit_checkout "${repo}"
     before="$(git -C "${repo}" rev-parse HEAD)"
     if [[ "${scenario}" == dry-run-dirty ]]; then
         printf 'Uncommitted user change\n' >> "${repo}/README.md"
@@ -281,9 +312,9 @@ EOF
     : > "${root}/requests"
     output="$(
         cd "${repo}"
-        env -u GH_TOKEN -u GITHUB_REPOSITORY -u BOT_NAME -u BOT_EMAIL \
+        env "${credentials[@]}" \
             PATH="${TEST_ROOT}/bin:${PATH}" REQUEST_LOG="${root}/requests" SCENARIO="${scenario}" \
-            bash "${SCRIPT_DIR}/release-docs.sh" --dry-run ${version:+"${version}"} 2>&1
+            bash "${SCRIPT_DIR}/release-docs.sh" "${args[@]}" 2>&1
     )" || status=$?
     if [[ "${expected}" == success ]]; then
         [[ "${status}" == 0 ]] || {
@@ -313,6 +344,11 @@ EOF
         dry-run-dirty) grep -Fq 'requires a clean docs checkout' <<< "${output}" ;;
         dry-run-drift) grep -Fq "expected line for 'chart_version'" <<< "${output}" ;;
         dry-run-missing-version) grep -Fq 'VERSION_NUMBER is not set' <<< "${output}" ;;
+        dry-run-trailing-flag) grep -Fq 'Unexpected arguments' <<< "${output}" ;;
+        dry-run-invalid-version)
+            grep -Fq 'is not a valid semantic version' <<< "${output}"
+            git -C "${repo}" diff --quiet HEAD
+            ;;
         esac
     fi
     [[ ! -s "${root}/requests" ]] || {
@@ -330,8 +366,82 @@ run_dry_run_case dry-run-final success 0.63.0
 run_dry_run_case dry-run-dirty failure
 run_dry_run_case dry-run-drift failure
 run_dry_run_case dry-run-missing-version failure ""
+run_dry_run_case dry-run-trailing-flag failure 0.63.0
+run_dry_run_case dry-run-invalid-version failure 0.63.foo
 
-echo "Docs release dry-run tests passed (5 cases)."
+echo "Docs release dry-run tests passed (7 cases)."
+
+# A rerun after a lost response finds vX.Y already at this exact release. Only a
+# verified tip whose only parent is the checkout and whose tree matches the
+# staged release configuration is reused; any other tip goes through the normal,
+# fast-forward-only publication, which GitHub rejects.
+run_published_case() {
+    local scenario="$1"
+    local expected="$2"
+    local root="${TEST_ROOT}/${scenario}"
+    local repo="${root}/checkout"
+    local before status=0 output
+
+    new_checkout "${repo}"
+    commit_checkout "${repo}"
+    before="$(git -C "${repo}" rev-parse HEAD)"
+    : > "${root}/requests"
+    output="$(
+        cd "${repo}"
+        PATH="${TEST_ROOT}/bin:${PATH}" GH_TOKEN=fixture-token \
+            GITHUB_REPOSITORY=radius-project/docs BOT_NAME=radius-release \
+            BOT_EMAIL='294554884+radius-release[bot]@users.noreply.github.com' \
+            REQUEST_LOG="${root}/requests" SCENARIO="${scenario}" \
+            bash "${SCRIPT_DIR}/release-docs.sh" 0.63.0 2>&1
+    )" || status=$?
+    if [[ "${expected}" == success ]]; then
+        [[ "${status}" == 0 ]] || {
+            echo "${output}" >&2
+            return 1
+        }
+        grep -Fq 'already published to v0.63 as verified commit dddddddddddddddddddddddddddddddddddddddd' <<< "${output}"
+        # Nothing is created or written: the lookup is the only request.
+        [[ "$(<"${root}/requests")" == 'GET graphql' ]] || {
+            echo "${scenario} made unexpected requests:" >&2
+            cat "${root}/requests" >&2
+            return 1
+        }
+    else
+        [[ "${status}" != 0 ]] || {
+            echo "${scenario} unexpectedly succeeded" >&2
+            return 1
+        }
+        if grep -Eq 'already published|Published verified docs commit' <<< "${output}"; then
+            echo "${scenario} reported a publication" >&2
+            return 1
+        fi
+        if grep -Fxq 'POST repos/radius-project/docs/git/refs' "${root}/requests"; then
+            echo "${scenario} tried to create an existing branch" >&2
+            return 1
+        fi
+        case "${scenario}" in
+        lookup-incomplete)
+            grep -Fq 'Could not look up v0.63' <<< "${output}"
+            [[ "$(<"${root}/requests")" == 'GET graphql' ]]
+            ;;
+        *)
+            # The tip was not reused: the script created its own release commit.
+            grep -Fxq 'POST repos/radius-project/docs/git/commits' "${root}/requests"
+            ;;
+        esac
+    fi
+    [[ "$(git -C "${repo}" rev-parse HEAD)" == "${before}" ]]
+    [[ "$(git -C "${repo}" branch --show-current)" == edge ]]
+    printf 'PASS: %s\n' "${scenario}"
+}
+
+run_published_case published success
+run_published_case published-other-parent failure
+run_published_case published-other-tree failure
+run_published_case published-unverified failure
+run_published_case lookup-incomplete failure
+
+echo "Docs release rerun tests passed (5 cases)."
 
 run_case create success
 run_case existing success

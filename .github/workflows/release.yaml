@@ -38,6 +38,18 @@ jobs:
         env:
           INPUT_VERSION: ${{ inputs.version }}
 
+      # Only a minor release's final creates vX.Y. An edge, RC, or patch version
+      # would create the wrong branch or one that blocks the final's
+      # fast-forward. RCs use Validate release docs; fixes reach vX.Y as backports.
+      - name: Ensure inputs.version is a final X.Y.0 release
+        run: |
+          if [[ ! "${INPUT_VERSION}" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.0$ ]]; then
+            echo "::error::Release docs publishes only final X.Y.0 versions."
+            exit 1
+          fi
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+
       # Publish the validated snapshot, never the current edge tip. Verify it
       # before running any of its code or requesting a write token.
       - name: Check out the validated docs snapshot
