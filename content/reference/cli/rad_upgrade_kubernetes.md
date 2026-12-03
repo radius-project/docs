@@ -24,6 +24,22 @@ stored user-supplied values, and then overlays any --set / --set-file values pro
 current invocation. Pass --reset-values to opt out and use only the current --set flags plus
 the new chart's defaults (this mirrors 'helm upgrade --reset-values').
 
+Omitted certificate flags preserve the installed signing CA and trust. '--reset-values' cannot
+discard stored certificate settings. '--ca-secret' or '--ca-cert' with '--ca-key' can confirm the
+same dedicated CA. '--cert-issuer Issuer/name' or 'ClusterIssuer/name' can confirm the stored
+external issuer, optionally with its unchanged public '--ca-bundle'. A connected render checks issuer readiness only. Operators must bind approval to the selected
+issuer, actual request namespace and sole permitted receiver URI or aggregation DNS name,
+without any bypass grant.
+Mode, signing Secret, issuer and trust changes require coordinated CA migration.
+Turning authorization on with a dedicated CA or external issuer also requires the paired
+certificate lifecycle, even when the certificate flags confirm the stored selection.
+Certificate validation cannot be bypassed with '--skip-preflight'; '--preflight-only'
+performs the same live validation without changing resources or Helm history.
+Both TLS providers retain the selected CA: provider radius requires receiver SPIFFE URI and UCP
+aggregation DNS profiles; external requires aggregation DNS only. Local CA feasibility is not
+proof of issuance by an external backend. Public trust staging and convergence require the
+paired certificate lifecycle implementation.
+
 Warning: Radius RBAC is a work in progress. Full functionality is not guaranteed.
 The 'global.rbac.enabled' and 'global.rbac.dryRun' Helm settings are experimental,
 including when their values are preserved from a previous installation.
@@ -117,6 +133,11 @@ rad upgrade kubernetes --contour-set "contour.extraArgs={--disable-feature=tlsro
 ### Options
 
 ```
+      --ca-bundle string               Path to exactly one public dedicated signing CA PEM for --cert-issuer; never a private key or parent chain
+      --ca-cert string                 Path to a dedicated signing CA PEM (requires --ca-key; private material is never stored in Helm)
+      --ca-key string                  Path to the signing CA private key (requires --ca-cert; imports a retained, create-only Kubernetes Secret)
+      --ca-secret string               Existing operator-owned TLS signing Secret in radius-system; never adopted or overwritten
+      --cert-issuer string             Existing cert-manager.io Issuer/name or ClusterIssuer/name; requires dedicated public --ca-bundle on fresh install; connected checks establish issuer readiness only
       --chart string                   Specify a file path to a helm chart to upgrade Radius from
       --contour-set stringArray        Set Contour chart values on the command line when Contour is installed (can specify multiple or separate values with commas: key1=val1,key2=val2)
       --contour-set-file stringArray   Set Contour chart values from files on the command line when Contour is installed (can specify multiple or separate files with commas: key1=filename1,key2=filename2)
