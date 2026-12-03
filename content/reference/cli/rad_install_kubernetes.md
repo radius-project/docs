@@ -133,6 +133,7 @@ rad install kubernetes --timeout 15m
       --ca-bundle string                    Path to exactly one public dedicated signing CA PEM for --cert-issuer; never a private key or parent chain
       --ca-cert string                      Path to a dedicated signing CA PEM (requires --ca-key; private material is never stored in Helm)
       --ca-key string                       Path to the signing CA private key (requires --ca-cert; imports a retained, create-only Kubernetes Secret)
+      --ca-rotation-phase string            CA rotation phase (blocked pending authenticated consumer observation; CA recovery is unsupported)
       --ca-secret string                    Existing operator-owned TLS signing Secret in radius-system; never adopted or overwritten
       --cert-issuer string                  Existing cert-manager.io Issuer/name or ClusterIssuer/name; requires dedicated public --ca-bundle on fresh install; connected checks establish issuer readiness only
       --chart string                        Specify a file path to a helm chart to install Radius from
@@ -141,11 +142,14 @@ rad install kubernetes --timeout 15m
       --contour-set-file stringArray        Set Contour chart values from files on the command line (can specify multiple or separate files with commas: key1=filename1,key2=filename2)
   -h, --help[=true|false]                   help for kubernetes
       --kubecontext string                  The Kubernetes context to use, will use the default if unset
+      --mtls-provider string                Unsupported legacy provider selector; use --tls-provider on a token-authenticated installation
       --reinstall[=true|false]              Specify to force reinstallation of Radius
+      --rotate-ca[=true|false]              Replace both Radius-owned CAs (aggregation only with external TLS); currently blocked pending authenticated consumer observation
       --set stringArray                     Set values on the command line (can specify multiple or separate values with commas: key1=val1,key2=val2)
       --set-file stringArray                Set values from files on the command line (can specify multiple or separate files with commas: key1=filename1,key2=filename2)
       --skip-contour-install[=true|false]   Install Contour ingress controller (enabled by default)
       --timeout duration                    Specify how long to wait for the Radius control plane to become ready (for example 15m, 1h) (default 10m0s)
+      --tls-provider string                 Internal encryption provider: radius (default) or external (operator protects every connection, including storage and queues)
 ```
 
 ### Options inherited from parent commands
