@@ -19,6 +19,7 @@ resource model 'Radius.AI/models@2025-08-01-preview' = {
     environment: environment
     application: myApplication.id
     model: 'gpt-5-mini'
+    modelVersion: '2025-08-07'
   }
 }
 ```
@@ -71,6 +72,7 @@ in an explicitly authored `secretKeyRef`.
 | `endpoint` | string | (Read Only) The base URL used to call the model inference endpoint. Mapped from the recipe module's output. |
 | `environment` | string | (Required) The Radius Environment ID. Typically set by the rad CLI. Typically value should be `environment`. |
 | `model` | string | (Optional) The model deployment to provision. Defaults to `gpt-5-mini` if not provided. |
+| `modelVersion` | string | (Optional) The model version to provision. Defaults to `2025-08-07` for `gpt-5-mini`. Choose a version supported by the selected model and Azure region. |
 | `secrets` | [object](#secrets) | (Read-only) Recipe secrets. The reserved `name` sub-property references the managed Radius.Security/secrets resource Radius materializes from the Recipe's `result.secrets`; the other sub-properties declare secret keys whose values are written only into that managed secret (never onto this resource). Consumers bind a key into a container env var via `secretKeyRef`, using `<resource>.properties.secrets.name` as `secretName`. |
 
 ## Object Properties
