@@ -136,13 +136,13 @@ These conventions should be followed throughout all Radius documentation to ensu
 
 ### Spelling
 
-The docs pipeline uses [cspell](https://cspell.org/) to check for spelling mistakes. The configuration lives in `.github/configs/.cspell.yml` and is synced from the [radius-project/.github](https://github.com/radius-project/.github) repository so spell-checking behaves the same across Radius repos. If you need to add a new custom word to the allow-list, append it to `.cspellignore` at the repository root (keep the list sorted, one word per line).
+The docs pipeline uses [cspell](https://cspell.org/) to check Markdown and YAML files for spelling mistakes. The configuration lives in `.github/linters/.cspell.yml` and is synced from the [radius-project/.github](https://github.com/radius-project/.github) repository so spell-checking behaves the same across Radius repos. Do not edit the synced configuration. Fix spelling mistakes rather than adding them to the allow-list. For legitimate custom words, add them to `.cspellignore` at the repository root (keep the list sorted, one word per line).
 
 To run the spell checker locally:
 
 ```shell
 npm install -g cspell
-cspell lint --config ./.github/configs/.cspell.yml --no-progress --dot "**/*.md"
+cspell lint --config ./.github/linters/.cspell.yml --no-progress --dot "**/*.{md,yaml,yml}"
 ```
 
 ### Numbering
