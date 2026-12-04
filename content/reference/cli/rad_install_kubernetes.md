@@ -34,6 +34,24 @@ and that installing Contour neither takes over nor deletes CRDs. On a k3s or RKE
 Radius first waits for them. Radius then installs Contour, followed by the Radius control plane.
 When Radius is installed but Contour is not, or the latest Contour release revision failed or did not finish, rerun the command with '--reinstall' to install or repair Contour.
 
+For authorization-enabled installations, use '--ca-secret' for an existing dedicated signing CA
+or '--ca-cert' with '--ca-key' to import one. The key is stored only in a create-only Kubernetes
+Secret outside Helm ownership, retained on failure and uninstall. Without these flags the chart
+uses its self-signed CAs. Use '--cert-issuer Issuer/name' or 'ClusterIssuer/name' with '--ca-bundle'
+for an existing external issuer and exactly one public dedicated CA certificate, without its
+key or parent chain. A connected render checks issuer readiness, not approval policy. Operators must restrict
+approval to the selected issuer, actual request namespace and sole permitted receiver URI or
+aggregation DNS name, without another grant that bypasses these restrictions.
+Reinstall preserves stored certificate settings; switching modes, issuers or trust requires
+coordinated CA migration.
+Turning authorization on with a dedicated CA or external issuer, including a fresh installation,
+requires the paired certificate lifecycle. This command rejects it before dependency or Secret changes.
+Certificate flags apply to both TLS providers: internal SPIFFE server identities and UCP's
+aggregation DNS certificate with provider radius, or aggregation DNS only with provider external.
+CA validation checks the selected profiles and supplied parent constraints; it does not prove
+that an external backend will issue them. Public trust staging and convergence require the paired
+certificate lifecycle implementation.
+
 
 ```
 rad install kubernetes [flags]
@@ -57,6 +75,15 @@ rad install kubernetes --contour-set "contour.extraArgs={--disable-feature=tlsro
 
 # Install Radius with overrides in the current Kubernetes context
 rad install kubernetes --set key=value
+
+# Confirm the same operator-owned CA on an existing authorization-enabled installation
+rad install kubernetes --reinstall --ca-secret my-radius-ca
+
+# Confirm the same previously imported CA without passing its key through Helm values
+rad install kubernetes --reinstall --ca-cert /path/to/ca.crt --ca-key /path/to/ca.key
+
+# Confirm the same external issuer on an existing authorization-enabled installation
+rad install kubernetes --reinstall --cert-issuer Issuer/radius-ca --ca-bundle /path/to/public-ca.pem
 
 # Install Radius with a custom container registry
 # Images will be pulled as: myregistry.azurecr.io/controller, myregistry.azurecr.io/ucpd, etc.
@@ -103,17 +130,26 @@ rad install kubernetes --timeout 15m
 ### Options
 
 ```
+      --ca-bundle string                    Path to exactly one public dedicated signing CA PEM for --cert-issuer; never a private key or parent chain
+      --ca-cert string                      Path to a dedicated signing CA PEM (requires --ca-key; private material is never stored in Helm)
+      --ca-key string                       Path to the signing CA private key (requires --ca-cert; imports a retained, create-only Kubernetes Secret)
+      --ca-rotation-phase string            CA rotation phase (blocked pending authenticated consumer observation; CA recovery is unsupported)
+      --ca-secret string                    Existing operator-owned TLS signing Secret in radius-system; never adopted or overwritten
+      --cert-issuer string                  Existing cert-manager.io Issuer/name or ClusterIssuer/name; requires dedicated public --ca-bundle on fresh install; connected checks establish issuer readiness only
       --chart string                        Specify a file path to a helm chart to install Radius from
       --contour-chart string                Specify a local file path to a helm chart to install Contour from
       --contour-set stringArray             Set Contour chart values on the command line (can specify multiple or separate values with commas: key1=val1,key2=val2)
       --contour-set-file stringArray        Set Contour chart values from files on the command line (can specify multiple or separate files with commas: key1=filename1,key2=filename2)
   -h, --help[=true|false]                   help for kubernetes
       --kubecontext string                  The Kubernetes context to use, will use the default if unset
+      --mtls-provider string                Unsupported legacy provider selector; use --tls-provider on a token-authenticated installation
       --reinstall[=true|false]              Specify to force reinstallation of Radius
+      --rotate-ca[=true|false]              Replace both Radius-owned CAs (aggregation only with external TLS); currently blocked pending authenticated consumer observation
       --set stringArray                     Set values on the command line (can specify multiple or separate values with commas: key1=val1,key2=val2)
       --set-file stringArray                Set values from files on the command line (can specify multiple or separate files with commas: key1=filename1,key2=filename2)
       --skip-contour-install[=true|false]   Install Contour ingress controller (enabled by default)
       --timeout duration                    Specify how long to wait for the Radius control plane to become ready (for example 15m, 1h) (default 10m0s)
+      --tls-provider string                 Internal encryption provider: radius (default) or external (operator protects every connection, including storage and queues)
 ```
 
 ### Options inherited from parent commands
