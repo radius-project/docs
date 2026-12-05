@@ -1,4 +1,4 @@
-baseURL = "https://docs.radapp.io/edge/"
+baseURL = "https://docs.radapp.io/latest/"
 locale = "en-us"
 title = "Radius Docs"
 
@@ -72,24 +72,24 @@ pre = "<i class='fas fa-map-signs'></i>"
 
 [params]
 copyright = "The Radius Authors. The Linux Foundation has registered trademarks and uses trademarks. For a list of trademarks of The Linux Foundation, please see the https://linuxfoundation.org/trademark-usage/ page."
-version = "edge"
+version = "v0.63"
 tag_version = "latest"
-chart_version = "0.62.0" # Standalone builds; Pages reads the version from the stable release.
+chart_version = "0.63.0"
 
 # GitHub Information
 github_repo = "https://github.com/radius-project/docs"
-github_branch = "edge"
+github_branch = "v0.63"
 github_project_repo = "https://github.com/radius-project/radius"
 
 # Versioning
-version_menu = "edge"
+version_menu = "latest (0.63)"
 [[params.versions]]
 name = "edge"
 url = "https://docs.radapp.io/edge/"
 
 [[params.versions]]
 version = "latest"
-name = "latest"
+name = "latest (0.63)"
 url = "https://docs.radapp.io/latest/"
 
 # Algolia Search
@@ -98,7 +98,7 @@ url = "https://docs.radapp.io/latest/"
 [params.search.algolia]
 appId = "ED67NSVSZS"
 apiKey = "21e2920c3a9c29b98cbc382694413f29"
-indexName = "radapp-dev-edge"
+indexName = "radapp-dev"
 
 # Markdown Engine - Allow inline html
 [markup]
