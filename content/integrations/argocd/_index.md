@@ -121,6 +121,24 @@ The output lists `radius-bicep` alongside the `repo-server` container. If the co
 kubectl -n argocd logs deployment/argocd-repo-server -c radius-bicep
 ```
 
+## Use a patched plugin image
+
+Radius may publish patched plugin images that fix vulnerabilities in a release, tagged `ghcr.io/radius-project/argocd-plugin:<version>-patched.<N>`. The install files attached to a release stay pinned to the original release image, so you must update the `radius-bicep` sidecar image yourself. Look up the exact patched image reference in the release patching notes or on the `argocd-plugin` package page.
+
+### Helm installations
+
+Set the `radius-bicep` sidecar image in your own Argo CD values file, under the `repoServer.extraContainers` entry for `radius-bicep`, then run `helm upgrade` with that file. Don't use `--set repoServer.extraContainers[0].image=<image>`. Helm replaces the whole list item, so that command removes the other sidecar settings.
+
+### Manifest or Kustomize installations
+
+Update the sidecar image on the running Deployment:
+
+```bash
+kubectl -n argocd set image deployment/argocd-repo-server radius-bicep=<image>
+```
+
+If you manage Argo CD with Kustomize, also update the image in your copy of `argocd-repo-server-patch.yaml` so that a later build keeps the patched image.
+
 ## Next steps
 
 To deploy a Radius Application, create an Argo CD `Application` whose source points to the directory containing your Bicep file and uses the `radius-bicep` plugin:
