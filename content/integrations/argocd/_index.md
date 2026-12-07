@@ -152,4 +152,4 @@ The plugin supports two parameters:
 | Parameter | Required | Description |
 | --- | --- | --- |
 | `resourceGroup` | No | [Radius Resource Group]({{< ref "/management/groups" >}}) where the Application is deployed. Defaults to `default`. |
-| `bicepFiles` | No | Comma-separated list of Bicep files to compile, in deployment order. Required when the directory contains more than one `.bicep` file. |
+| `bicepFiles` | No | Ordered list of Bicep files to compile, separated by commas, spaces, or newlines. Required when the path contains more than one `.bicep` file or when the Bicep files are in nested directories. Files deploy in the listed order using Argo CD sync waves. |
