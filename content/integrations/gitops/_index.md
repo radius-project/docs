@@ -119,7 +119,7 @@ Each entry under `config` supports these fields:
 Add another entry under `config` for each additional Bicep deployment. Specify `namespace` and `resourceGroup` explicitly when the filename-derived defaults do not match the intended deployment scope.
 
 {{< edge >}}
-For sensitive parameters, configure [Secret-backed inputs](#use-secret-backed-parameters-unreleased) before committing the parameter file. Marking a literal `@secure()` does not prevent its value from appearing in the generated deployment object.
+For sensitive parameters, configure [Secret-backed inputs](#use-secret-backed-parameters) before committing the parameter file. Marking a literal `@secure()` does not prevent its value from appearing in the generated deployment object.
 {{< /edge >}}
 
 Commit and push the deployment files:
@@ -171,9 +171,9 @@ Update the Bicep definition, its parameter file, or its entry in `radius-gitops-
 
 {{< edge >}}
 
-## Use Secret-backed parameters (unreleased)
+## Use Secret-backed parameters
 
-Secret parameter references are available in Radius development source following [radius-project/radius#13752](https://github.com/radius-project/radius/pull/13752). These instructions require a matching development controller and CRDs; they do not establish availability in a stable Radius release. Bicep's `externalInput()` requires compiler version 0.37.4 or later, both for local manifest generation and for compilation in the controller.
+Use matching Radius controller and CRD versions. Bicep's `externalInput()` requires compiler version 0.37.4 or later, both for local manifest generation and for compilation in the controller.
 
 Flux compiles a Secret binding into `DeploymentTemplate.spec.parameterReferences`. Source compilation, manifest generation, and manifest comparison retain the reference without reading its value. The shared Radius deployment controller reads the Secret only when preparing a deployment. This workflow does not require Argo CD.
 
@@ -295,7 +295,7 @@ config:
 
 Only direct bindings to declared secure strings are supported. Do not combine or transform `externalInput()` in an expression, add a `namespace` field, use a secure object, or provide a literal or default for the same parameter. Radius rejects unsupported, conflicting, or incomplete bindings.
 
-For local manifest generation with a matching development CLI, run:
+For local manifest generation with a matching Radius CLI, run:
 
 ```bash
 rad bicep generate-kubernetes-manifest app.bicep \
