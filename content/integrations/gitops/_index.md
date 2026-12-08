@@ -48,7 +48,7 @@ Before deploying an Application with Flux, verify that:
 
 ### Allow Radius to download Flux artifacts
 
-Flux installations created by `flux bootstrap` or `flux install` include NetworkPolicies that can block artifact downloads from outside the Flux namespace. Allow the Radius controller to reach the source controller's artifact endpoint. Keep the existing policies enabled.
+When you install Flux with `flux bootstrap` or `flux install`, its NetworkPolicies can block Radius from downloading repository artifacts. Add a rule that lets the Radius controller reach the source controller, and keep the existing policies enabled.
 
 Save this as `radius-flux-artifacts.yaml` and apply it with `kubectl apply -f radius-flux-artifacts.yaml`:
 
@@ -77,14 +77,14 @@ spec:
           port: 9090
 ```
 
-The namespace and pod selectors in this rule match together: only Radius controller pods in `radius-system` receive this allowance. Change `metadata.namespace` if Flux is installed outside `flux-system`, and change the namespace selector if Radius is installed elsewhere. Confirm the pod labels in custom installations:
+This rule allows only Radius controller pods in `radius-system` to connect to the source controller. Both the namespace and pod selectors must match. Change `metadata.namespace` if Flux is installed outside `flux-system`, and change the namespace selector if Radius is installed elsewhere. For custom installations, check the pod labels:
 
 ```bash
 kubectl get pods -n flux-system -l app=source-controller --show-labels
 kubectl get pods -n radius-system -l app.kubernetes.io/name=controller --show-labels
 ```
 
-If your cluster also restricts Radius egress, allow the matching outbound connection and DNS resolution. NetworkPolicy enforcement depends on the cluster's network plugin. See the [Flux network policy documentation](https://fluxcd.io/flux/installation/configuration/optional-components/#network-policies).
+If your cluster restricts outbound traffic from Radius, also allow this connection and DNS resolution. Your cluster's network plugin must support NetworkPolicy for these rules to take effect. See the [Flux network policy documentation](https://fluxcd.io/flux/installation/configuration/optional-components/#network-policies).
 
 ## Step 1: Configure the repository
 
@@ -119,7 +119,7 @@ Each entry under `config` supports these fields:
 Add another entry under `config` for each additional Bicep deployment. Specify `namespace` and `resourceGroup` explicitly when the filename-derived defaults do not match the intended deployment scope.
 
 {{< edge >}}
-For sensitive parameters, configure [Secret-backed inputs](#use-secret-backed-parameters) before committing the parameter file. Marking a literal `@secure()` does not prevent its value from appearing in the generated deployment object.
+For sensitive parameters, set up [Secret-backed inputs](#use-secret-backed-parameters) before committing the parameter file. A literal value still appears in the generated deployment object when the parameter is marked `@secure()`.
 {{< /edge >}}
 
 Commit and push the deployment files:
@@ -173,23 +173,23 @@ Update the Bicep definition, its parameter file, or its entry in `radius-gitops-
 
 ## Use Secret-backed parameters
 
-Use matching Radius controller and CRD versions. Bicep's `externalInput()` requires compiler version 0.37.4 or later, both for local manifest generation and for compilation in the controller.
+Use matching versions of the Radius controller and CRDs. Both the local CLI and the controller need Bicep 0.37.4 or later to compile `externalInput()`.
 
-Flux compiles a Secret binding into `DeploymentTemplate.spec.parameterReferences`. Source compilation, manifest generation, and manifest comparison retain the reference without reading its value. The shared Radius deployment controller reads the Secret only when preparing a deployment. This workflow does not require Argo CD.
+Flux compiles each Secret binding into `DeploymentTemplate.spec.parameterReferences`. Compiling source files, generating manifests, and comparing manifests do not read the Secret value. The shared Radius deployment controller reads it when preparing a deployment. You do not need Argo CD for this workflow.
 
 ### Set up destination access
 
-Platform operators must trust repository authors and deployment templates. Registering or modifying a watched `GitRepository` containing `radius-gitops-config.yaml` grants deployment authority. A source in `flux-system` can still target a different namespace, such as `app`.
+Only trusted authors should be able to register or change a watched `GitRepository` containing `radius-gitops-config.yaml`: Radius can deploy the templates they supply. Platform operators must also trust those templates. A source in `flux-system` can deploy to another namespace, such as `app`.
 
-Secret-reader RBAC limits reads in the destination namespace. It does not authorize the source or isolate hostile tenants. Deployment authors targeting a namespace share the Secret access approved for that namespace's reader, and trusted templates can expose inputs through downstream resources. Control who can modify sources, templates, destination namespaces, service accounts, and RBAC.
+The reader's RBAC permissions limit which Secrets it can read in the destination namespace. They do not control which sources can deploy there or provide isolation from hostile tenants. All deployment authors targeting that namespace share its approved Secret access. Templates can also expose credentials through the resources they create. As a platform operator, control who can change sources, templates, destination namespaces, service accounts, and RBAC.
 
-Create the destination namespace before provisioning its Secrets and access:
+Create the destination namespace before setting up its Secrets and permissions:
 
 ```bash
 kubectl create namespace app --dry-run=client -o yaml | kubectl apply -f -
 ```
 
-Save the following as `radius-secret-inputs.yaml`. The fixed reader identity is the platform-managed `radius-deployer` service account in the `DeploymentTemplate` namespace. The controller checks that account exists and performs fresh Secret GETs while impersonating it; it does not fall back to its own Secret permissions.
+Save the following as `radius-secret-inputs.yaml`. Platform operators manage the fixed `radius-deployer` service account in the `DeploymentTemplate` namespace. The controller checks that the account exists, then impersonates it to make fresh Secret GET requests. If that read fails, the controller does not use its own Secret permissions to try again.
 
 ```yaml
 apiVersion: v1
@@ -255,17 +255,17 @@ Apply it as a platform operator:
 kubectl apply -f radius-secret-inputs.yaml
 ```
 
-Change every `app` namespace above to your deployment namespace and the controller subject's `radius-system` namespace to your Radius installation namespace. For a custom installation, verify the controller's service account. Extend `resourceNames` only for approved Secrets. Secret GET permission applies to the whole Secret, not individual keys; no Secret list/watch permission is required.
+Replace every `app` namespace above with your deployment namespace. Replace the controller subject's `radius-system` namespace with your Radius installation namespace. For a custom installation, check which service account the controller uses. Add only approved Secrets to `resourceNames`. GET permission allows access to the whole Secret, including all its keys. The reader does not need Secret list/watch permissions.
 
 ### Provision the Secret outside plaintext Git
 
-Use [SOPS with Flux](https://fluxcd.io/flux/guides/mozilla-sops/), [External Secrets Operator](https://external-secrets.io/), [Sealed Secrets](https://github.com/bitnami-labs/sealed-secrets), or your existing provisioning process to create `database-credentials` with a `password` key in `app`. Keep credentials out of the Bicep and parameter files. Base64 encoding a Kubernetes Secret is not encryption; cluster access and storage protection remain operator responsibilities.
+Use [SOPS with Flux](https://fluxcd.io/flux/guides/mozilla-sops/), [External Secrets Operator](https://external-secrets.io/), [Sealed Secrets](https://github.com/bitnami-labs/sealed-secrets), or your existing process to create `database-credentials` with a `password` key in `app`. Keep credentials out of Bicep and parameter files. Kubernetes Secrets use base64 encoding, which is not encryption. Operators must still protect cluster access and storage.
 
-Radius does not decrypt raw Flux source artifacts. For SOPS, configure Flux decryption on a `Kustomization` that applies the encrypted Secret. For an external or sealed Secret, wait for its operator to create the destination Kubernetes Secret. The Radius source can remain in `flux-system`; the Secret must be in the destination namespace. A reference cannot select another namespace.
+Radius does not decrypt files in raw Flux source artifacts. With SOPS, configure Flux decryption on a `Kustomization` that applies the encrypted Secret. With an external or sealed Secret, wait for its operator to create the Kubernetes Secret. The Radius source can stay in `flux-system`, but the Secret must exist in the destination namespace. References cannot select a Secret in another namespace.
 
 ### Bind a secure string in the linked parameter file
 
-In your existing `app.bicep`, declare the input with no default and use it where the Application requires the credential:
+In your existing `app.bicep`, declare a secure string without a default. Use this parameter where the Application needs the credential:
 
 ```bicep
 @secure()
@@ -283,7 +283,7 @@ param databasePassword = externalInput('radius.secretKeyRef', {
 })
 ```
 
-Keep ordinary, non-sensitive assignments in the same file. The existing selection in `radius-gitops-config.yaml` is unchanged:
+Keep ordinary, non-sensitive assignments in the same file. Continue selecting that file in `radius-gitops-config.yaml`:
 
 ```yaml
 config:
@@ -293,7 +293,7 @@ config:
     resourceGroup: default
 ```
 
-Only direct bindings to declared secure strings are supported. Do not combine or transform `externalInput()` in an expression, add a `namespace` field, use a secure object, or provide a literal or default for the same parameter. Radius rejects unsupported, conflicting, or incomplete bindings.
+Each reference must bind directly to a declared secure string. Radius rejects expressions that combine or transform `externalInput()`, a `namespace` field, secure objects, and parameters with both a reference and a literal or default. Unsupported or incomplete bindings also fail.
 
 For local manifest generation with a matching Radius CLI, run:
 
@@ -302,7 +302,7 @@ rad bicep generate-kubernetes-manifest app.bicep \
   -g default -p @app.bicepparam -d app.yaml
 ```
 
-Generation does not require the Secret or reader account to exist. The generated `DeploymentTemplate` contains this reference under `spec`, alongside the compiled template and any ordinary `parameters`:
+You can generate the manifest before creating the Secret or reader account. The generated `DeploymentTemplate` stores this reference under `spec`, alongside the compiled template and any ordinary `parameters`:
 
 ```yaml
 parameterReferences:
@@ -314,46 +314,48 @@ parameterReferences:
 
 ### Verify deployment and rotation
 
-Commit and push the reference-bearing files, then follow Step 3 to check the Flux source and deployment. Inspect only the reference and current status, without displaying Secret data or existing literal parameters:
+Commit and push the files containing the references, then follow Step 3 to check the Flux source and deployment. This command shows the reference and status without displaying Secret data or existing literal parameters:
 
 ```bash
 kubectl get deploymenttemplate app.bicep -n app \
   -o jsonpath='{.spec.parameterReferences}{"\n"}{.status.phrase}{"\n"}{.status.coordinator.message}{"\n"}'
 ```
 
-Rotate the credential through its provisioning tool. No change to Git, the generated manifest, or the reference is required. Ready deployments poll on a 60-second baseline with up to 20% jitter. This is not a rotation deadline: active deployments, retry backoff, and controller load can delay application. There is no user-facing polling interval setting.
+Rotate the credential through the tool that provisions it. You do not need to change Git, the generated manifest, or the reference. Ready deployments check for changes on a 60-second baseline with up to 20% jitter. Active deployments, retry backoff, and controller load can delay when the new value takes effect, so this interval is not a rotation deadline. You cannot configure the polling interval through a user-facing setting.
 
-Radius detects changes using Secret UID/resourceVersion metadata. Metadata-only updates and Secret recreation can therefore trigger deployment. Inputs changed during an active deployment are handled after that operation finishes. `status.attemptedInputRevision` records an attempt; `status.appliedInputRevision` advances only after deployment and output tracking succeed:
+Radius uses Secret UID/resourceVersion metadata to detect changes. Updating only the metadata or recreating the Secret can trigger another deployment. If inputs change during a deployment, Radius handles them after that operation finishes. `status.attemptedInputRevision` records the attempt. `status.appliedInputRevision` advances after both deployment and output tracking succeed:
 
 ```bash
 kubectl get deploymenttemplate app.bicep -n app \
   -o jsonpath='{.status.attemptedInputRevision}{"\n"}{.status.appliedInputRevision}{"\n"}'
 ```
 
-Missing Secrets or keys, denied access, and invalid values fail before a new deployment and retry with backoff. Previously deployed resources remain unchanged on input lookup failure. Restore provisioning or permissions and allow reconciliation to retry; there is no default or plaintext fallback. A present empty key supplies an empty string, subject to the template's constraints. A missing key fails. Whitespace is preserved; invalid UTF-8 and secure-string constraint violations fail. Current limits are 64 references, 64 KiB per value, and 256 KiB total resolved inputs.
+If a Secret or key is missing, access is denied, or a value is invalid, Radius fails before starting a new deployment and retries with backoff. A failed input lookup leaves previously deployed resources unchanged. Fix the provisioning or permissions and wait for a retry. Radius does not substitute a default or plaintext value.
 
-Removing a reference or deleting the deployment does not delete or take ownership of externally provisioned Secrets. Manage their retention through the provisioning tool.
+A key with an empty value supplies an empty string if the template's constraints allow it; a missing key fails. Radius preserves whitespace and rejects invalid UTF-8 or values that violate secure-string constraints. You can use up to 64 references, with a limit of 64 KiB per value and 256 KiB across all resolved inputs.
+
+Radius does not take ownership of externally provisioned Secrets. Removing a reference or deleting a deployment leaves those Secrets in place. Use their provisioning tool to manage retention.
 
 ### Migrate existing literal inputs
 
-Adoption is optional for each parameter. Upgrade the CRDs and controller together before creating reference-bound objects. Do not run mixed controller versions or downgrade while these objects are present. Before a downgrade, migrate those deployments to inputs supported by the target controller and let them converge under the newer controller; moving credentials back inline exposes them again.
+You can migrate one parameter at a time; adoption is optional. Upgrade the CRDs and controller together before creating objects that use references. Do not run mixed controller versions or downgrade while these objects exist. Before downgrading, migrate the deployments to inputs supported by the target controller and let the newer controller finish reconciling them. Moving credentials back inline exposes them again.
 
-For each credential you migrate, remove its literal assignment and any template default, add the direct reference, and provision the namespace-local Secret and reader access. Existing literals remain visible in generated manifests and `DeploymentTemplate.spec.parameters`, even when declared `@secure()`.
+For each credential, remove the literal assignment and any template default, add the direct reference, and set up the Secret and reader permissions in the deployment namespace. Literal values remain visible in generated manifests and `DeploymentTemplate.spec.parameters`, even when declared `@secure()`.
 
-Rotate credentials previously supplied inline. Editing current files and objects does not erase Git history, generated artifacts, logs, backups, or other stored copies. Reference-only objects do not establish deployment-engine storage erasure or provider-wide redaction guarantees.
+Rotate any credentials you previously supplied inline. Editing current files and objects does not erase copies in Git history, generated artifacts, logs, backups, or other storage. Keeping references in deployment objects does not guarantee that the deployment engine erases stored credentials or that every provider redacts them.
 
 ### Diagnose Secret input failures
 
-Use deployment status and events to find the failing stage. Current diagnostics include:
+Check deployment status and events for these diagnostics:
 
 | Diagnostic | What to check |
 | --- | --- |
-| `SecretInputUnavailable` | Destination `radius-deployer` account, controller account GET/impersonation access, reader Secret GET access, and provisioned Secret/key. Missing and denied reads intentionally share a safe diagnostic. |
-| `SecretInputConflict` | A literal/reference conflict or a template default for the referenced parameter. |
-| `SecretInputInvalid` | Secure-string declaration, direct reference syntax, value constraints, UTF-8, and input size limits. |
-| `deployment operation failed; inspect restricted engine diagnostics and retry` | The input was submitted but the deployment operation failed. Restrict access to engine diagnostics, which may contain sensitive downstream data. |
+| `SecretInputUnavailable` | Check that the destination `radius-deployer` account and Secret/key exist. Check the controller's GET/impersonation permissions and the reader's Secret GET permissions. Missing and denied reads use the same diagnostic to avoid disclosing protected details. |
+| `SecretInputConflict` | Remove any literal/reference conflict or template default for the referenced parameter. |
+| `SecretInputInvalid` | Check the secure-string declaration, direct reference syntax, value constraints, UTF-8, and input size limits. |
+| `deployment operation failed; inspect restricted engine diagnostics and retry` | The input was submitted, but deployment failed. Keep engine diagnostics restricted because they may contain sensitive downstream data. |
 
-As an operator authorized to impersonate these accounts, check the two permission boundaries without reading credentials:
+If you are authorized to impersonate these accounts, check the reader and controller permissions without reading credentials:
 
 ```bash
 kubectl auth can-i get secrets/database-credentials -n app \
@@ -364,7 +366,7 @@ kubectl auth can-i impersonate serviceaccounts/radius-deployer -n app \
   --as=system:serviceaccount:radius-system:controller
 ```
 
-Permission checks do not confirm that the Secret or key exists. Check provisioning-tool status separately, without printing Secret values. Avoid `kubectl get secret -o yaml`, decoding credentials to the terminal, or copying restricted diagnostics into public issues.
+These checks show permissions, not whether the Secret or key exists. Check your provisioning tool's status separately without printing Secret values. Avoid `kubectl get secret -o yaml`, decoding credentials in the terminal, or copying restricted diagnostics into public issues.
 
 {{< /edge >}}
 
@@ -395,7 +397,7 @@ kubectl describe gitrepository radius-flux-app -n flux-system
 
 If Flux cannot fetch a private repository, review the `GitRepository` authentication and secret configuration in the [Flux documentation](https://fluxcd.io/flux/components/source/gitrepositories/#secret-reference).
 
-If the source is ready but Radius reports artifact download timeouts, check [artifact network access](#allow-radius-to-download-flux-artifacts). A ready source only confirms Flux fetched Git; it does not confirm Radius can reach the artifact endpoint. Verify the namespace selectors, source-controller pod labels, and TCP port 9090 allowance instead of disabling policies globally.
+If the source is ready but Radius reports artifact download timeouts, check [artifact network access](#allow-radius-to-download-flux-artifacts). Flux may have fetched Git successfully while Radius still cannot reach the artifact endpoint. Check the namespace selectors, source-controller pod labels, and TCP port 9090 rule. Keep the existing policies enabled.
 
 ### Check the repository configuration
 
