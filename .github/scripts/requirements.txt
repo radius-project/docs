@@ -1,2 +1,2 @@
-algoliasearch==4.53.0
+algoliasearch==4.53.1
 beautifulsoup4==4.15.0
