@@ -1,4 +1,5 @@
 # yaml-language-server: $schema=https://www.schemastore.org/dependabot-2.0.json
+# cspell:words dapr gomod magpiego testrp
 # ------------------------------------------------------------------------------
 # This file is synced from the radius-project/.github repository.
 # DO NOT EDIT MANUALLY - changes will be overwritten by the next sync.
@@ -11,7 +12,6 @@ version: 2
 updates:
   - package-ecosystem: github-actions
     directory: "/"
-    target-branch: "edge"
     schedule:
       interval: weekly
     cooldown:
@@ -34,7 +34,6 @@ updates:
 
   - package-ecosystem: devcontainers
     directory: "/"
-    target-branch: "edge"
     schedule:
       interval: weekly
     cooldown:
@@ -57,7 +56,6 @@ updates:
 
   - package-ecosystem: gomod
     directory: "/"
-    target-branch: "edge"
     schedule:
       interval: weekly
     cooldown:
@@ -80,7 +78,6 @@ updates:
 
   - package-ecosystem: npm
     directory: "/"
-    target-branch: "edge"
     schedule:
       interval: weekly
     cooldown:
@@ -93,6 +90,28 @@ updates:
       - deps/npm
     groups:
       javascript-deps:
+        applies-to: version-updates
+        patterns:
+          - "*"
+      security:
+        applies-to: security-updates
+        patterns:
+          - "*"
+
+  - package-ecosystem: pip
+    directory: "/.github/scripts"
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: chore
+      include: scope
+    labels:
+      - dependencies
+      - deps/pip
+    groups:
+      python-deps:
         applies-to: version-updates
         patterns:
           - "*"
