@@ -244,7 +244,7 @@ You can generate a Markdown summary of the **Diff** view and post it as part of 
 Deleting a deployment can permanently remove infrastructure and data owned by the Application. It does not delete the AKS or EKS cluster, the Azure resource group, or the AWS VPC.
 {{% /alert %}}
 
-On AWS, some resources stay after you delete. See [Clean up on AWS]({{< ref "integrations/github-copilot-app/canvas-aws#clean-up-on-aws" >}}).
+On AWS, some resources stay after you delete a deployment or an Environment. See [Clean up on AWS]({{< ref "integrations/github-copilot-app/canvas-aws#clean-up-on-aws" >}}).
 
 ## Troubleshooting
 

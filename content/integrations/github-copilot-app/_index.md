@@ -53,7 +53,7 @@ The preview scope focuses on:
 
 - Modeling and deploying containerized applications with a Dockerfile.
 - Modeling and deploying one Application from a single repository.
-- Deploying Applications to Azure and AWS. See [Radius Canvas on AWS]({{< ref "integrations/github-copilot-app/canvas-aws" >}}) for what Radius Canvas creates and provisions in AWS.
+- Deploying Applications to Azure and AWS. See [Radius Canvas on AWS]({{< ref "integrations/github-copilot-app/canvas-aws" >}}) for what Radius Canvas creates in AWS.
 
 Support for additional application structures and cloud providers is planned for future releases.
 
