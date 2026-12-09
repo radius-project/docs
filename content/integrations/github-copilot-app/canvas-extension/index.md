@@ -159,7 +159,7 @@ An Environment defines where your Application runs and the infrastructure availa
    <br />
 
 3. Select **Verify Credentials**. If your AWS CLI isn't signed in, select **Sign in to AWS CLI**.
-4. After verification succeeds, select **Save Credential Profile**.
+4. After verification succeeds, select **Save & Continue**.
 5. Enter a name for the Environment and select your GitHub account under **Connect GitHub to a cloud**.
 6. Under **Deploy identity**, keep the suggested **IAM role** name. This is the deploy role: the IAM role that GitHub Actions uses to deploy your Application. Radius creates it for you. To use a role that your platform team manages instead, select **use an existing role…**.
 7. Under **Infrastructure**, select the **EKS Cluster**. Select an existing Kubernetes namespace or enter a namespace such as `my-app`.

@@ -14,9 +14,9 @@ When you select **Create Environment**, Radius uses your AWS CLI sign-in to set 
 
 - **GitHub OIDC identity provider.** Lets GitHub Actions sign in to your AWS account without stored secrets. Radius creates it only if the account doesn't have one.
 - **Deploy role.** The IAM role that GitHub Actions uses to deploy. One repository gets one deploy role per AWS account, and later Environments reuse it.
-- **Permissions for the Environment.** Radius lets GitHub Actions in this repository and Environment sign in as the deploy role, and gives the role PowerUserAccess permissions limited to the Environment's Region.
+- **Permissions for the Environment.** Radius lets GitHub Actions in this repository and Environment sign in as the deploy role. It gives the role a policy based on PowerUserAccess, limited to the Environment's Region and without permission to manage EKS cluster access, plus a policy that lets it create IAM roles for your containers only under the permissions boundary below.
 - **Cluster access.** Radius gives the deploy role cluster-admin access to the EKS cluster.
-- **Container permissions limit.** Each container in your Application gets its own IAM role. A permissions boundary caps what those roles can do: at most what the deploy role can do in the Region, and no IAM changes.
+- **Container permissions limit.** Each containers resource in your Application gets its own IAM role. A permissions boundary caps what those roles can do: at most what the deploy role can do in the Region, and no IAM changes.
 
 Radius also creates a GitHub environment and commits the deployment workflows to the repository, as it does for Azure.
 
@@ -30,10 +30,12 @@ Every repository that can sign in as a role can use all of its permissions. Shar
 
 Your AWS CLI sign-in needs permission to:
 
-- Read EKS clusters and their add-ons, VPCs, subnets, and route tables.
-- Create and delete IAM policies.
-- Create IAM roles, or update the role you select.
-- Create EKS access entries.
+- List and read EKS clusters and their add-ons, VPCs, subnets, route tables, and Availability Zones.
+- List the namespaces on the cluster with `kubectl`.
+- List and read IAM roles and OIDC identity providers.
+- Create, tag, and delete IAM policies.
+- Create and tag IAM roles, or update the role you select: add inline policies and update its trust policy.
+- Create EKS access entries and attach EKS access policies to them.
 - Create an IAM OIDC identity provider, if the account doesn't have one for GitHub. If you can't, Radius shows a command for an IAM administrator to run.
 
 ## What your Application gets on AWS
@@ -52,7 +54,9 @@ Each dependency in your Application becomes an AWS service. Some services need c
 | Object storage | Amazon S3 | none | Use an S3 client, not an Azure Blob client. |
 | AI models | Amazon Bedrock | none | Call the model with a Bedrock Runtime client. There is no API key. |
 
-Containers run on the EKS cluster. Each container gets its own IAM role through [EKS Pod Identity](https://docs.aws.amazon.com/eks/latest/userguide/pod-identities.html), with permissions only for the resources it connects to, so no access keys are stored. Use an [AWS SDK version that supports EKS Pod Identity](https://docs.aws.amazon.com/eks/latest/userguide/pod-id-minimum-sdk.html).
+Secrets, persistent volumes, and routes stay on Kubernetes. Bedrock creates no AWS resource.
+
+Containers run on the EKS cluster. Each containers resource gets its own IAM role through [EKS Pod Identity](https://docs.aws.amazon.com/eks/latest/userguide/pod-identities.html), with permissions only for the resources it connects to, so no access keys are stored. Use an [AWS SDK version that supports EKS Pod Identity](https://docs.aws.amazon.com/eks/latest/userguide/pod-id-minimum-sdk.html).
 
 Your pods must be able to reach each service on its port. The services join the EKS cluster security group. If your nodes or pods use other security groups, add an inbound rule to the cluster security group for each port. Without it, the deploy succeeds but your Application can't connect.
 
@@ -86,12 +90,12 @@ When you delete the Environment, Radius removes its permissions and cluster acce
 
 ## Limits
 
-- Only commercial AWS Regions are supported. S3 isn't available in `me-south-1` or `me-central-1`, and the default Bedrock model isn't available in every Region, such as `sa-east-1`.
+- Only commercial AWS Regions are supported. S3 buckets can't be created in `me-south-1` or `me-central-1`, which don't have the S3 account regional namespace that the recipe uses, and the default Bedrock model isn't available in every Region, such as `sa-east-1`.
 - A deploy role fits about 14 Environments.
 - Each namespace backs one Environment.
 - Subnets must span at least two Availability Zones, with at most one subnet per zone. Local Zone, Wavelength Zone, and Outpost subnets aren't supported.
 - Containers get AWS credentials only on Linux EC2 nodes, not on Fargate or Windows nodes. SQL Server needs an amd64 Linux node.
-- Databases, caches, brokers, and search domains run as a single instance, with no failover.
+- Databases, brokers, and search domains run as a single instance, with no failover. Redis runs across Availability Zones.
 
 ## Troubleshooting on AWS
 
@@ -112,7 +116,7 @@ When you delete the Environment, Radius removes its permissions and cluster acce
 
 - If you can't create the GitHub OIDC identity provider, ask an IAM administrator to run the command Radius shows.
 - If you can't create IAM roles, select an existing role, or ask an IAM administrator to allow `iam:CreateRole`.
-- If an IAM role with the same name already exists, choose a different name, or select that role with **use an existing role…**.
+- If an IAM role with that name already exists, choose a different name. If Radius didn't create that role, you can select it with **use an existing role…** instead.
 - If setup says the deploy role reached its inline-policy limit or trust policy size limit, delete an Environment you no longer use, or choose another role.
 - If the first Search deploy in an account fails with `you must enable a service-linked role`, deploy again.
 - If the first database or cache deploy in an account fails with a service-linked role error, deploy again.
