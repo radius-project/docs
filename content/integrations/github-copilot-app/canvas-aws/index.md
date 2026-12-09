@@ -60,7 +60,7 @@ Containers run on the EKS cluster. Each container resource gets its own IAM role
 
 Your pods must be able to reach each service on its port. The services join the EKS cluster security group. If your nodes or pods use other security groups, add an inbound rule to the cluster security group for each port. Without it, the deploy succeeds but your Application can't connect.
 
-In the **Planned** view, MySQL databases show **Amazon RDS for MySQL** and containers show **Amazon EKS**.
+In the **Planned** view, each resource shows the AWS service it creates, such as **Amazon RDS for MySQL**.
 
 <!-- Screenshot placeholder: aws-planned-application-graph.png, the Planned view for an AWS Environment with an application node labeled Amazon EKS and a MySQL node labeled Amazon RDS for MySQL. -->
 {{< image src="aws-planned-application-graph.png" alt="Planned view for an AWS Environment showing Amazon EKS and Amazon RDS for MySQL" width=800px >}}
