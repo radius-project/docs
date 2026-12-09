@@ -42,26 +42,19 @@ You also need the following for your cloud:
 
 {{% codetab %}}
 
-- An AWS account in a commercial AWS Region. AWS GovCloud (US) and China Regions aren't supported.
-- An [Amazon Elastic Kubernetes Service (EKS) cluster](https://docs.aws.amazon.com/eks/latest/userguide/getting-started.html) that:
-  - Uses the `API` or `API_AND_CONFIG_MAP` [authentication mode](https://docs.aws.amazon.com/eks/latest/userguide/grant-k8s-access.html), so Radius can grant cluster access with an access entry.
-  - Runs the [EKS Pod Identity Agent](https://docs.aws.amazon.com/eks/latest/userguide/pod-id-agent-setup.html) add-on, unless the cluster uses EKS Auto Mode. Applications get their AWS permissions through EKS Pod Identity.
-  - Has subnets in at least two Availability Zones in its VPC.
-- The [Kubernetes command-line tool (`kubectl`)](https://kubernetes.io/docs/tasks/tools/), installed and configured to access your EKS cluster:
-
-  ```bash
-  aws eks update-kubeconfig --name <cluster-name> --region <region>
-  ```
-
-- The [AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) version 2.15.3 or later, signed in to the AWS account:
+- An AWS account. Radius Canvas supports commercial AWS Regions, not AWS GovCloud (US) or China.
+- An [Amazon EKS cluster](https://docs.aws.amazon.com/eks/latest/userguide/getting-started.html) with:
+  - [Access entries turned on](https://docs.aws.amazon.com/eks/latest/userguide/grant-k8s-access.html), so Radius can give the deploy role access to the cluster.
+  - The [EKS Pod Identity Agent](https://docs.aws.amazon.com/eks/latest/userguide/pod-id-agent-setup.html) add-on, so your containers get AWS permissions. EKS Auto Mode clusters already include it.
+  - Subnets in at least two Availability Zones.
+- The [Kubernetes command-line tool (`kubectl`)](https://kubernetes.io/docs/tasks/tools/), installed and configured to access your EKS cluster.
+- The [AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) version 2.15.3 or later, signed in to the AWS account. If you use static credentials, run `aws configure` instead:
 
   ```bash
   aws sso login
   ```
 
-  If you use static credentials, run `aws configure` instead.
-
-- Permission in the AWS account to create IAM roles and policies and EKS access entries. If you can't create IAM roles, you can select an existing role during setup. See [What Environment setup creates in AWS]({{< ref "integrations/github-copilot-app/canvas-aws#what-environment-setup-creates-in-aws" >}}).
+- Permission to create IAM roles in the account, or an IAM role that your platform team manages. See [Permissions you need]({{< ref "integrations/github-copilot-app/canvas-aws#permissions-you-need" >}}).
 
 {{% /codetab %}}
 
@@ -157,7 +150,7 @@ An Environment defines where your Application runs and the infrastructure availa
 
 1. Under **Choose cloud credentials**, open the **Credential profile** dropdown, and then select **Create new profile**.
 
-   A credential profile records the AWS account and Region that an Environment deploys into. It doesn't store AWS credentials. Radius uses your AWS CLI session to verify the account and to set up the Environment.
+   A credential profile is the AWS account and Region that an Environment deploys into. It doesn't store AWS credentials. Radius uses your AWS CLI sign-in instead.
 
 2. Enter a profile name, select **AWS** as the provider, and enter your AWS **Account ID** and **Region**.
 
@@ -165,13 +158,13 @@ An Environment defines where your Application runs and the infrastructure availa
    {{< image src="create-aws-credential-profile.png" alt="Create Credential Profile form for an AWS account and Region" width=800px >}}
    <br />
 
-3. Select **Verify Credentials**. Radius checks that your AWS CLI session is signed in to the account you entered. If you aren't signed in, select **Sign in to AWS CLI** to run `aws sso login`.
-4. After verification succeeds, select **Save Credential Profile**. Radius Canvas moves on to the Environment details.
-5. Enter a name for the Environment and select the GitHub account under **Connect GitHub to a cloud**. The credential profile you saved is shown as the cloud side of the trust.
-6. Under **Deploy identity**, the **IAM role** name is already populated with `radius-deploy-<owner>-<repo>`. Radius creates this role in your account, trusts it over OIDC for this repository and Environment, and grants it PowerUserAccess limited to the profile's Region and cluster-admin access on the EKS cluster. To use a role that your platform team manages, select **use an existing role…**.
+3. Select **Verify Credentials**. If your AWS CLI isn't signed in, select **Sign in to AWS CLI**.
+4. After verification succeeds, select **Save Credential Profile**.
+5. Enter a name for the Environment and select your GitHub account under **Connect GitHub to a cloud**.
+6. Under **Deploy identity**, keep the suggested **IAM role** name. This is the deploy role: the IAM role that GitHub Actions uses to deploy your Application. Radius creates it for you. To use a role that your platform team manages instead, select **use an existing role…**.
 7. Under **Infrastructure**, select the **EKS Cluster**. Select an existing Kubernetes namespace or enter a namespace such as `my-app`.
 
-   **VPC** shows the cluster's VPC, and **Subnets** lists its subnets with their Availability Zones. Radius selects the private subnets. AWS managed services that your Application uses, such as databases, are created in the selected subnets, which must span at least two Availability Zones.
+   Radius fills in the cluster's **VPC** and selects its private **Subnets**. Databases and other AWS services that your Application uses are created in these subnets. Keep at least two Availability Zones selected.
 
    <!-- Screenshot placeholder: connect-github-to-aws.png, the Create Environment form for an AWS credential profile, showing the IAM role and the Infrastructure section with an EKS cluster, VPC, and two private subnets in separate Availability Zones. -->
    {{< image src="connect-github-to-aws.png" alt="Create Environment form with an IAM role, an EKS cluster, and private subnets in two Availability Zones" width=800px >}}
@@ -183,7 +176,7 @@ An Environment defines where your Application runs and the infrastructure availa
    {{< image src="aws-environment-creation-progress.png" alt="AWS Environment creation progress showing deploy identity authorization, configuration, and credential verification" width=800px >}}
    <br />
 
-   Radius checks the AWS CLI and the cluster, creates the GitHub OIDC identity provider if the account doesn't have one, creates or updates the IAM role, and grants the role access to the cluster. Deployment workflows assume the role with short-lived credentials instead of long-lived secrets stored in the repository. For the full list, see [What Environment setup creates in AWS]({{< ref "integrations/github-copilot-app/canvas-aws#what-environment-setup-creates-in-aws" >}}).
+   Deployment workflows sign in to AWS as the deploy role with short-lived credentials, so no secrets are stored in the repository. To see what Radius creates in your account, see [What Radius creates in AWS]({{< ref "integrations/github-copilot-app/canvas-aws#what-radius-creates-in-aws" >}}).
 
 {{% /codetab %}}
 
@@ -219,7 +212,7 @@ When the deployment completes, return to the **Application graph** and open the 
 {{< image src="deployed-application-graph.png" alt="Deployed view of the Application graph" width=800px >}}
 <br />
 
-On an AWS Environment, select a deployed resource, and then select **View in AWS console** to open the resource's service in the AWS console.
+On AWS, select a deployed resource, and then select **View in AWS console** to open that service in the AWS console.
 
 ## Step 6: Access your Application
 
@@ -255,7 +248,7 @@ You can generate a Markdown summary of the **Diff** view and post it as part of 
 Deleting a deployment can permanently remove infrastructure and data owned by the Application. It does not delete the AKS or EKS cluster, the Azure resource group, or the AWS VPC.
 {{% /alert %}}
 
-On AWS, deleting a deployment keeps final database snapshots, and fails while an S3 bucket has objects. Deleting the Environment keeps the IAM role and the GitHub OIDC identity provider. See [Clean up on AWS]({{< ref "integrations/github-copilot-app/canvas-aws#clean-up-on-aws" >}}).
+On AWS, some resources stay after you delete. See [Clean up on AWS]({{< ref "integrations/github-copilot-app/canvas-aws#clean-up-on-aws" >}}).
 
 ## Troubleshooting
 
@@ -268,7 +261,7 @@ On AWS, deleting a deployment keeps final database snapshots, and fails while an
 - **An image build fails with `exec format error`.** Ask Copilot to review the Dockerfile's target-platform handling and update the application definition with supported build platforms, and then deploy again.
 - **A removed resource remains after redeployment.** Radius re-deployments are incremental and do not automatically delete resources removed from the application definition. If the resource is no longer needed, delete it in the Azure portal or the AWS console.
 
-For problems specific to AWS Environments, see [Troubleshooting on AWS]({{< ref "integrations/github-copilot-app/canvas-aws#troubleshooting-on-aws" >}}).
+For AWS problems, see [Troubleshooting on AWS]({{< ref "integrations/github-copilot-app/canvas-aws#troubleshooting-on-aws" >}}).
 
 ## Report bugs and feedback
 
