@@ -49,8 +49,14 @@ You also need the following for your cloud:
   - Subnets in at least two Availability Zones, one subnet per zone.
 - The [Kubernetes command-line tool (`kubectl`)](https://kubernetes.io/docs/tasks/tools/), installed and configured to access your EKS cluster.
 - The [AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) version 2.15.3 or later, signed in to the AWS account, for example with `aws sso login`. If you use static credentials, run `aws configure` instead.
-
-- Permission to create IAM roles in the account, or an IAM role that your platform team manages. See [Permissions you need]({{< ref "integrations/github-copilot-app/canvas-aws#permissions-you-need" >}}).
+- Permission for your AWS CLI sign-in to:
+  - List and read EKS clusters and their add-ons, VPCs, subnets, route tables, and Availability Zones.
+  - List the namespaces on the cluster with `kubectl`.
+  - List and read IAM roles and OIDC identity providers.
+  - Create, tag, and delete IAM policies.
+  - Create and tag IAM roles, or update the role you select: add inline policies and update its trust policy. If you can't create IAM roles, ask your platform team for a role you can select during setup.
+  - Create EKS access entries and attach EKS access policies to them.
+  - Create an IAM OIDC identity provider, if the account doesn't have one for GitHub. If you can't, Radius shows a command for an IAM administrator to run.
 
 {{% /codetab %}}
 
@@ -157,7 +163,10 @@ An Environment defines where your Application runs and the infrastructure availa
 3. Select **Verify Credentials**. If your AWS CLI isn't signed in, select **Sign in to AWS CLI**.
 4. After verification succeeds, select **Save & Continue**.
 5. Enter a name for the Environment and select your GitHub account under **Connect GitHub to a cloud**.
-6. Under **Deploy identity**, keep the suggested **IAM role** name. This is the deploy role: the IAM role that GitHub Actions uses to deploy your Application. Radius creates it for you. To use a role that your platform team manages instead, select **use an existing role…**.
+6. Under **Deploy identity**, keep the suggested **IAM role** name. This is the deploy role: the IAM role that GitHub Actions uses to deploy your Application. Radius creates it for you.
+
+   To use a role that your platform team manages instead, select **use an existing role…**. Radius lets this repository sign in as the role and adds the Environment's permissions and cluster access, but never deletes the role. Roles that Radius created for another repository aren't listed. Every repository that can sign in as a role can use all of its permissions, so share a role only between repositories that belong to the same product.
+
 7. Under **Infrastructure**, select the **EKS Cluster**. Select an existing Kubernetes namespace or enter a namespace such as `my-app`.
 
    Radius fills in the cluster's **VPC** and selects its private **Subnets**. Databases and other AWS services that your Application uses are created in these subnets. Keep at least two Availability Zones selected, with one subnet per zone.
@@ -172,7 +181,15 @@ An Environment defines where your Application runs and the infrastructure availa
    {{< image src="aws-environment-creation-progress.png" alt="AWS Environment creation progress showing deploy identity authorization, configuration, and credential verification" width=800px >}}
    <br />
 
-   Deployment workflows sign in to AWS as the deploy role with short-lived credentials, so no secrets are stored in the repository. To see what Radius creates in your account, see [What Radius creates in AWS]({{< ref "integrations/github-copilot-app/canvas-aws#what-radius-creates-in-aws" >}}).
+   Deployment workflows sign in to AWS as the deploy role with short-lived credentials, so no secrets are stored in the repository.
+
+{{% alert title="What Radius creates in AWS" color="info" %}}
+
+- A GitHub OIDC identity provider, if the account doesn't have one. It lets GitHub Actions sign in to AWS.
+- The deploy role. A repository gets one deploy role per AWS account, and later Environments reuse it. The role gets permissions based on PowerUserAccess, limited to the Environment's Region, and cluster-admin access to the EKS cluster. It can't change who has access to the cluster.
+- A permissions boundary for the Environment. Radius creates an IAM role for each `Radius.Compute/containers` resource, and the boundary limits those roles to what the deploy role can do in the Region, with no IAM changes.
+
+{{% /alert %}}
 
 {{% /codetab %}}
 
@@ -183,12 +200,31 @@ An Environment defines where your Application runs and the infrastructure availa
 When the Environment configuration is complete, Radius Canvas displays **Plan deployment**, which opens the **Planned** view.
 
 1. Confirm that the correct Application, branch, and Environment are selected.
-
-   {{< image src="planned-application-graph.png" alt="Radius Canvas Planned view showing Application workloads and supporting infrastructure" width=800px >}}
-   <br />
-
 2. Review the planned Application and supporting infrastructure.
 3. Select a resource to review its Radius resource type, connections, and links to **View source code** or **View app definition**.
+
+{{< tabs Azure AWS >}}
+
+{{% codetab %}}
+
+{{< image src="planned-application-graph.png" alt="Radius Canvas Planned view showing Application workloads and supporting infrastructure" width=800px >}}
+<br />
+
+{{% /codetab %}}
+
+{{% codetab %}}
+
+Each resource shows the AWS service it creates, such as **Amazon RDS for MySQL**. Some AWS services need changes to your Application, such as TLS settings or a different client. Check the [`aws-eks` Recipe Pack README](https://github.com/radius-project/resource-types-contrib/blob/main/recipe-packs/aws-eks/README.md) before you deploy.
+
+<!-- Screenshot placeholder: aws-planned-application-graph.png, the Planned view for an AWS Environment with an application node labeled Amazon EKS and a MySQL node labeled Amazon RDS for MySQL. -->
+{{< image src="aws-planned-application-graph.png" alt="Planned view for an AWS Environment showing Amazon EKS and Amazon RDS for MySQL" width=800px >}}
+<br />
+
+AWS databases, caches, brokers, and search domains join the EKS cluster security group. If your nodes or pods use other security groups, add an inbound rule to the cluster security group for each service's port. Without it, the deploy succeeds but your Application can't connect.
+
+{{% /codetab %}}
+
+{{< /tabs >}}
 
 Reviewing the plan does not deploy or change cloud resources.
 
@@ -205,10 +241,26 @@ The workflow is committed to your repository, so you can review it before it run
 
 When the deployment completes, return to the **Application graph** and open the **Deployed** view to see the Application and its resources running in the Environment.
 
+{{< tabs Azure AWS >}}
+
+{{% codetab %}}
+
 {{< image src="deployed-application-graph.png" alt="Deployed view of the Application graph" width=800px >}}
 <br />
 
-On AWS, select a deployed resource, and then select **View in AWS console** to open that service in the AWS console.
+{{% /codetab %}}
+
+{{% codetab %}}
+
+Select a deployed resource, and then select **View in AWS console** to open that service in the AWS console.
+
+<!-- Screenshot placeholder: aws-deployed-application-graph.png, the Deployed view for an AWS Environment with the details panel open and the View in AWS console link. -->
+{{< image src="aws-deployed-application-graph.png" alt="Deployed view for an AWS Environment with a View in AWS console link" width=800px >}}
+<br />
+
+{{% /codetab %}}
+
+{{< /tabs >}}
 
 ## Step 6: Access your Application
 
@@ -240,11 +292,36 @@ You can generate a Markdown summary of the **Diff** view and post it as part of 
 2. Monitor the deletion workflow until it completes. Radius deletes the Application and the infrastructure resources owned by it.
 3. If you no longer need the Radius Environment, open the **Environments** view and delete it.
 
+{{< tabs Azure AWS >}}
+
+{{% codetab %}}
+
 {{% alert title="Warning" color="warning" %}}
-Deleting a deployment can permanently remove infrastructure and data owned by the Application. It does not delete the AKS or EKS cluster, the Azure resource group, or the AWS VPC.
+Deleting a deployment can permanently remove infrastructure and data owned by the Application. It does not delete the AKS cluster or Azure resource group.
 {{% /alert %}}
 
-On AWS, some resources stay after you delete a deployment or an Environment. See [Clean up on AWS]({{< ref "integrations/github-copilot-app/canvas-aws#clean-up-on-aws" >}}).
+{{% /codetab %}}
+
+{{% codetab %}}
+
+{{% alert title="Warning" color="warning" %}}
+Deleting a deployment can permanently remove infrastructure and data owned by the Application. It does not delete the EKS cluster, its VPC, or its subnets.
+{{% /alert %}}
+
+When you delete a deployment, these stay:
+
+- Final snapshots of RDS and DocumentDB databases. AWS bills them until you delete them.
+- S3 buckets that still have objects. The delete fails after about 40 minutes. Empty the bucket with `aws s3 rm s3://<bucket> --recursive`, and then delete again.
+- The MongoDB password Secret you created.
+
+When you delete the Environment, Radius removes its permissions and cluster access from the deploy role. The progress panel lists what was removed and what was kept. These stay:
+
+- The deploy role and the GitHub OIDC identity provider, because other Environments or repositories might use them. If nothing needs the deploy role, delete it in the [AWS IAM console](https://console.aws.amazon.com/iam/home#/roles).
+- Cluster access for a role you selected, or that another Environment on the cluster uses.
+
+{{% /codetab %}}
+
+{{< /tabs >}}
 
 ## Troubleshooting
 
@@ -255,9 +332,44 @@ On AWS, some resources stay after you delete a deployment or an Environment. See
 - **`Timed out waiting for credential verification to complete`.** If the repository's default branch is protected, Environment setup might have created a pull request for the Radius workflow files. Open and merge that pull request, then retry verification.
 - **`Branch not pushed yet` or `Extension "radius" is not recognized`.** Commit and push the complete generated `.radius` directory, including `bicepconfig.json`, to the branch you are deploying, and then deploy again.
 - **An image build fails with `exec format error`.** Ask Copilot to review the Dockerfile's target-platform handling and update the application definition with supported build platforms, and then deploy again.
-- **A removed resource remains after redeployment.** Radius re-deployments are incremental and do not automatically delete resources removed from the application definition. If the resource is no longer needed, delete it in the Azure portal or the AWS console.
 
-For AWS problems, see [Troubleshooting on AWS]({{< ref "integrations/github-copilot-app/canvas-aws#troubleshooting-on-aws" >}}).
+{{< tabs Azure AWS >}}
+
+{{% codetab %}}
+
+- **A removed resource remains after redeployment.** Radius re-deployments are incremental and do not automatically delete resources removed from the application definition. If the resource is no longer needed, delete it in the Azure portal.
+
+{{% /codetab %}}
+
+{{% codetab %}}
+
+- If a removed resource remains after redeployment, delete it in the AWS console. Redeployments don't delete resources removed from the application definition.
+- If you see `No active AWS CLI session`, select **Sign in to AWS CLI**, or run `aws configure` if you use static credentials.
+- If your AWS CLI is signed in to a different account, sign in to the account in the credential profile, or fix the account ID in the credential profile.
+- If your AWS CLI is older than 2.15.3, [upgrade it](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html).
+- If the cluster uses `CONFIG_MAP` authentication, turn on access entries:
+
+  ```bash
+  aws eks update-cluster-config --name <cluster> --region <region> --access-config authenticationMode=API_AND_CONFIG_MAP
+  ```
+
+- If the cluster doesn't have the EKS Pod Identity Agent add-on, install it:
+
+  ```bash
+  aws eks create-addon --cluster-name <cluster> --addon-name eks-pod-identity-agent --region <region>
+  ```
+
+- If you can't create the GitHub OIDC identity provider, ask an IAM administrator to run the command Radius shows.
+- If you can't create IAM roles, select an existing role, or ask an IAM administrator to allow `iam:CreateRole`.
+- If an IAM role with that name already exists, choose a different name. If Radius didn't create that role, you can select it with **use an existing role…** instead.
+- If setup says the deploy role is full, delete an Environment you no longer use, or choose another role.
+- If the first database, cache, or Search deploy in an account fails with a service-linked role error, deploy again.
+- If your Application can't connect to an AWS service, check that your pods can reach its port through the EKS cluster security group. See [Step 4](#step-4-plan-the-deployment).
+- If a container gets no AWS credentials or gets `AccessDenied`, check that the cluster has the EKS Pod Identity Agent, the pod runs on a Linux EC2 node, its AWS SDK [supports EKS Pod Identity](https://docs.aws.amazon.com/eks/latest/userguide/pod-id-minimum-sdk.html), and the container connects to the resource.
+
+{{% /codetab %}}
+
+{{< /tabs >}}
 
 ## Report bugs and feedback
 
