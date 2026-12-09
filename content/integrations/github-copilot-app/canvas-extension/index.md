@@ -46,13 +46,9 @@ You also need the following for your cloud:
 - An [Amazon EKS cluster](https://docs.aws.amazon.com/eks/latest/userguide/getting-started.html) with:
   - [Access entries turned on](https://docs.aws.amazon.com/eks/latest/userguide/grant-k8s-access.html), so Radius can give the deploy role access to the cluster.
   - The [EKS Pod Identity Agent](https://docs.aws.amazon.com/eks/latest/userguide/pod-id-agent-setup.html) add-on, so your containers get AWS permissions. EKS Auto Mode clusters already include it.
-  - Subnets in at least two Availability Zones.
+  - Subnets in at least two Availability Zones, one subnet per zone.
 - The [Kubernetes command-line tool (`kubectl`)](https://kubernetes.io/docs/tasks/tools/), installed and configured to access your EKS cluster.
-- The [AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) version 2.15.3 or later, signed in to the AWS account. If you use static credentials, run `aws configure` instead:
-
-  ```bash
-  aws sso login
-  ```
+- The [AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) version 2.15.3 or later, signed in to the AWS account, for example with `aws sso login`. If you use static credentials, run `aws configure` instead.
 
 - Permission to create IAM roles in the account, or an IAM role that your platform team manages. See [Permissions you need]({{< ref "integrations/github-copilot-app/canvas-aws#permissions-you-need" >}}).
 
@@ -164,7 +160,7 @@ An Environment defines where your Application runs and the infrastructure availa
 6. Under **Deploy identity**, keep the suggested **IAM role** name. This is the deploy role: the IAM role that GitHub Actions uses to deploy your Application. Radius creates it for you. To use a role that your platform team manages instead, select **use an existing role…**.
 7. Under **Infrastructure**, select the **EKS Cluster**. Select an existing Kubernetes namespace or enter a namespace such as `my-app`.
 
-   Radius fills in the cluster's **VPC** and selects its private **Subnets**. Databases and other AWS services that your Application uses are created in these subnets. Keep at least two Availability Zones selected.
+   Radius fills in the cluster's **VPC** and selects its private **Subnets**. Databases and other AWS services that your Application uses are created in these subnets. Keep at least two Availability Zones selected, with one subnet per zone.
 
    <!-- Screenshot placeholder: connect-github-to-aws.png, the Create Environment form for an AWS credential profile, showing the IAM role and the Infrastructure section with an EKS cluster, VPC, and two private subnets in separate Availability Zones. -->
    {{< image src="connect-github-to-aws.png" alt="Create Environment form with an IAM role, an EKS cluster, and private subnets in two Availability Zones" width=800px >}}

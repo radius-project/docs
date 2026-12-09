@@ -14,15 +14,15 @@ When you select **Create Environment**, Radius uses your AWS CLI sign-in to set 
 
 - **GitHub OIDC identity provider.** Lets GitHub Actions sign in to your AWS account without stored secrets. Radius creates it only if the account doesn't have one.
 - **Deploy role.** The IAM role that GitHub Actions uses to deploy. One repository gets one deploy role per AWS account, and later Environments reuse it.
-- **Permissions for the Environment.** Radius lets GitHub Actions in this repository and Environment sign in as the deploy role. It gives the role a policy based on PowerUserAccess, limited to the Environment's Region and without permission to manage EKS cluster access, plus a policy that lets it create IAM roles for your containers only under the permissions boundary below.
+- **Permissions for the Environment.** Radius lets GitHub Actions in this repository and Environment sign in as the deploy role. The role gets permissions based on PowerUserAccess, limited to the Environment's Region. It can't change who has access to the EKS cluster. It can create IAM roles for your containers, but only under the permissions boundary below.
 - **Cluster access.** Radius gives the deploy role cluster-admin access to the EKS cluster.
-- **Container permissions limit.** Each containers resource in your Application gets its own IAM role. A permissions boundary caps what those roles can do: at most what the deploy role can do in the Region, and no IAM changes.
+- **Container permissions limit.** Each `Radius.Compute/containers` resource in your Application gets its own IAM role. A permissions boundary caps what those roles can do: at most what the deploy role can do in the Region, and no IAM changes.
 
 Radius also creates a GitHub environment and commits the deployment workflows to the repository, as it does for Azure.
 
 ### Use a role your platform team manages
 
-Under **Deploy identity**, select **use an existing role…**, and then select a role. Radius adds this repository's sign-in, the Environment's permissions, and cluster access to the role, and never deletes it. Roles that Radius created for another repository aren't listed.
+Under **Deploy identity**, select **use an existing role…**, and then select a role. Radius lets this repository sign in as the role, and adds the Environment's permissions and cluster access. It never deletes the role. Roles that Radius created for another repository aren't listed.
 
 Every repository that can sign in as a role can use all of its permissions. Share a role only between repositories that belong to the same product.
 
@@ -52,17 +52,15 @@ Each dependency in your Application becomes an AWS service. Some services need c
 | RabbitMQ | Amazon MQ for RabbitMQ | 5671, 443 | Set a password on the resource. Connect with `amqps://`. You can't change the username or password later. |
 | Search | Amazon OpenSearch Service | 443 | Sign requests with the container's AWS credentials. There is no API key. |
 | Object storage | Amazon S3 | none | Use an S3 client, not an Azure Blob client. |
-| AI models | Amazon Bedrock | none | Call the model with a Bedrock Runtime client. There is no API key. |
+| AI models | Amazon Bedrock | none | Call the model with a Bedrock Runtime client. There is no API key. The default model is `global.amazon.nova-2-lite-v1:0`, which can run requests in any commercial Region. |
 
 Secrets, persistent volumes, and routes stay on Kubernetes. Bedrock creates no AWS resource.
 
-Containers run on the EKS cluster. Each containers resource gets its own IAM role through [EKS Pod Identity](https://docs.aws.amazon.com/eks/latest/userguide/pod-identities.html), with permissions only for the resources it connects to, so no access keys are stored. Use an [AWS SDK version that supports EKS Pod Identity](https://docs.aws.amazon.com/eks/latest/userguide/pod-id-minimum-sdk.html).
+Containers run on the EKS cluster. Each container resource gets its own IAM role through [EKS Pod Identity](https://docs.aws.amazon.com/eks/latest/userguide/pod-identities.html), with permissions only for the resources it connects to, so no access keys are stored. Use an [AWS SDK version that supports EKS Pod Identity](https://docs.aws.amazon.com/eks/latest/userguide/pod-id-minimum-sdk.html).
 
 Your pods must be able to reach each service on its port. The services join the EKS cluster security group. If your nodes or pods use other security groups, add an inbound rule to the cluster security group for each port. Without it, the deploy succeeds but your Application can't connect.
 
-Bedrock uses the `global.amazon.nova-2-lite-v1:0` model by default, which can run requests in any commercial Region.
-
-In the **Planned** view, resources show their AWS service when Radius Canvas recognizes it, such as **Amazon RDS for MySQL**.
+In the **Planned** view, MySQL databases show **Amazon RDS for MySQL** and containers show **Amazon EKS**.
 
 <!-- Screenshot placeholder: aws-planned-application-graph.png, the Planned view for an AWS Environment with an application node labeled Amazon EKS and a MySQL node labeled Amazon RDS for MySQL. -->
 {{< image src="aws-planned-application-graph.png" alt="Planned view for an AWS Environment showing Amazon EKS and Amazon RDS for MySQL" width=800px >}}
@@ -76,11 +74,11 @@ For more about each service, see the [`aws-eks` Recipe Pack README](https://gith
 
 ## Clean up on AWS
 
-When you delete a deployment, Radius deletes the AWS services it created, except:
+When you delete a deployment, Radius deletes the AWS services it created. These stay:
 
-- RDS and DocumentDB keep a final snapshot. AWS bills it until you delete it.
-- An S3 bucket that still has objects. The delete fails after about 41 minutes. Empty the bucket with `aws s3 rm s3://<bucket> --recursive`, and then delete again.
-- The MongoDB password Secret that you created.
+- Final snapshots of RDS and DocumentDB databases. AWS bills them until you delete them.
+- S3 buckets that still have objects. The delete fails after about 40 minutes. Empty the bucket with `aws s3 rm s3://<bucket> --recursive`, and then delete again.
+- The MongoDB password Secret you created.
 
 When you delete the Environment, Radius removes its permissions and cluster access from the deploy role. The progress panel lists what was removed and what was kept. Radius keeps:
 
@@ -90,9 +88,11 @@ When you delete the Environment, Radius removes its permissions and cluster acce
 
 ## Limits
 
-- Only commercial AWS Regions are supported. S3 buckets can't be created in `me-south-1` or `me-central-1`, which don't have the S3 account regional namespace that the recipe uses, and the default Bedrock model isn't available in every Region, such as `sa-east-1`.
-- A deploy role fits about 14 Environments.
-- Each namespace backs one Environment.
+- Only commercial AWS Regions are supported.
+- S3 buckets can't be created in `me-south-1` or `me-central-1`, because those Regions don't have the S3 account regional namespace that the recipe uses.
+- The default Bedrock model isn't available in every Region, such as `sa-east-1`.
+- A deploy role fits about 14 Environments, because AWS limits the size of a role's inline policies.
+- Each Environment needs its own namespace.
 - Subnets must span at least two Availability Zones, with at most one subnet per zone. Local Zone, Wavelength Zone, and Outpost subnets aren't supported.
 - Containers get AWS credentials only on Linux EC2 nodes, not on Fargate or Windows nodes. SQL Server needs an amd64 Linux node.
 - Databases, brokers, and search domains run as a single instance, with no failover. Redis runs across Availability Zones.
@@ -100,7 +100,7 @@ When you delete the Environment, Radius removes its permissions and cluster acce
 ## Troubleshooting on AWS
 
 - If you see `No active AWS CLI session`, select **Sign in to AWS CLI**, or run `aws configure` if you use static credentials.
-- If your AWS CLI is signed in to a different account, sign in to the account in the credential profile, or fix the account ID.
+- If your AWS CLI is signed in to a different account, sign in to the account in the credential profile, or fix the account ID in the credential profile.
 - If your AWS CLI is older than 2.15.3, [upgrade it](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html).
 - If the cluster uses `CONFIG_MAP` authentication, turn on access entries:
 
@@ -117,8 +117,7 @@ When you delete the Environment, Radius removes its permissions and cluster acce
 - If you can't create the GitHub OIDC identity provider, ask an IAM administrator to run the command Radius shows.
 - If you can't create IAM roles, select an existing role, or ask an IAM administrator to allow `iam:CreateRole`.
 - If an IAM role with that name already exists, choose a different name. If Radius didn't create that role, you can select it with **use an existing role…** instead.
-- If setup says the deploy role reached its inline-policy limit or trust policy size limit, delete an Environment you no longer use, or choose another role.
-- If the first Search deploy in an account fails with `you must enable a service-linked role`, deploy again.
-- If the first database or cache deploy in an account fails with a service-linked role error, deploy again.
+- If setup says the deploy role is full, delete an Environment you no longer use, or choose another role.
+- If the first database, cache, or Search deploy in an account fails with a service-linked role error, deploy again.
 - If your Application can't connect to a service, check that your pods can reach its port. See [What your Application gets on AWS](#what-your-application-gets-on-aws).
 - If a container gets no AWS credentials or gets `AccessDenied`, check that the cluster has the EKS Pod Identity Agent, the pod runs on a Linux EC2 node, its AWS SDK supports EKS Pod Identity, and the container connects to the resource.
