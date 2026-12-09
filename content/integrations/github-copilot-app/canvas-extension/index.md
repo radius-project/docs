@@ -343,7 +343,7 @@ When you delete the Environment, Radius removes its permissions and cluster acce
 
 {{% codetab %}}
 
-- If a removed resource remains after redeployment, delete it in the AWS console. Redeployments don't delete resources removed from the application definition.
+- If a removed resource remains after redeployment, delete it in the AWS console. Deploying again doesn't delete resources removed from the application definition.
 - If you see `No active AWS CLI session`, select **Sign in to AWS CLI**, or run `aws configure` if you use static credentials.
 - If your AWS CLI is signed in to a different account, sign in to the account in the credential profile, or fix the account ID in the credential profile.
 - If your AWS CLI is older than 2.15.3, [upgrade it](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html).
