@@ -165,6 +165,8 @@ spec:
     namespace: <namespace>
 ```
 
+Set `destination.namespace` to the Kubernetes namespace of the [Radius Environment]({{< ref "/management/environments" >}}) the application deploys to, that is, the namespace in the Environment's Kubernetes provider (for example, `--kubernetes-namespace dev`).
+
 The plugin supports two parameters:
 
 | Parameter | Required | Description |
