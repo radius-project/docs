@@ -16,7 +16,7 @@ The Radius community maintains a set of Recipe Packs and respective recipes in t
 
 **Persistent storage prerequisites:** Applications that use persistent-volume recipes in the default Kubernetes Recipe Pack need storage on the target workload cluster. For dynamic provisioning, configure a storage driver with the required permissions and a StorageClass. Recipes that do not select a class need a default StorageClass. If the recipe exposes a `storageClass` parameter, you can select a class without changing the cluster default.
 
-Radius and the Kubernetes Recipe Pack do not install cluster storage drivers or configure their cloud permissions. These are workload prerequisites, not requirements to install the Radius control plane. For standard EKS clusters with EC2 worker nodes, see [Persistent storage on Amazon EKS]({{< ref "/installation#persistent-storage-on-amazon-eks" >}}).
+Radius and the Kubernetes Recipe Pack do not install cluster storage drivers or configure their cloud permissions. For standard EKS clusters with EC2 worker nodes, see [Persistent storage on Amazon EKS]({{< ref "/installation#persistent-storage-on-amazon-eks" >}}).
 
 The community also maintains Recipe Packs for deploying applications to AWS and Azure. For example, the `azure-aks` Recipe Pack includes Bicep recipes that deploy containers to Kubernetes and databases to managed Azure services such as Azure Database for PostgreSQL and Azure Cache for Redis. Deploy it directly from its URL:
 
