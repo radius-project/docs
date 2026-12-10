@@ -52,10 +52,10 @@ You also need the following for your cloud:
 - Permission for your AWS CLI sign-in to:
   - List and read EKS clusters and their add-ons, VPCs, subnets, route tables, and Availability Zones.
   - List the namespaces on the cluster with `kubectl`.
-  - List and read IAM roles and OIDC identity providers.
+  - List and read IAM roles, OIDC identity providers, and their policies.
   - Create, tag, and delete IAM policies.
-  - Create and tag IAM roles, or update the role you select: add inline policies and update its trust policy. If you can't create IAM roles, ask your platform team for a role you can select during setup.
-  - Create EKS access entries and attach EKS access policies to them.
+  - Create and tag IAM roles, or update the role you select: add and remove inline policies and update its trust policy. Delete a role that Radius created, when it rolls back a failed setup. If you can't create IAM roles, ask your platform team for a role you can select during setup.
+  - Create, read, and delete EKS access entries, and attach EKS access policies to them.
   - Create an IAM OIDC identity provider, if the account doesn't have one for GitHub. If you can't, Radius shows a command for an IAM administrator to run.
 
 {{% /codetab %}}
