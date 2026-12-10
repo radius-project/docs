@@ -1,7 +1,7 @@
 ---
 type: docs
 title: "Deploy Applications with GitOps"
-linkTitle: "GitOps"
+linkTitle: "Use Radius with GitOps"
 description: "Learn how Radius works with GitOps tools such as Argo CD and Flux"
 weight: 100
 no_list: true

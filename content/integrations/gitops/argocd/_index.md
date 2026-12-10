@@ -119,3 +119,5 @@ The plugin supports two parameters:
 | --- | --- | --- |
 | `resourceGroup` | No | [Radius Resource Group]({{< ref "/management/groups" >}}) where the Application is deployed. Defaults to `default`. |
 | `bicepFiles` | No | Ordered list of Bicep files to compile, separated by commas, spaces, or newlines. Required when the path contains more than one `.bicep` file or when the Bicep files are in nested directories. Files deploy in the listed order using Argo CD sync waves. |
+
+After creating the Argo CD Application, sync it to deploy the Radius Application. When you push changes to `app.bicep`, Argo CD detects the new revision. Sync again to apply the changes, or enable automatic sync to deploy them automatically.
