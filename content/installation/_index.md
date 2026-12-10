@@ -29,8 +29,6 @@ To install and run the Radius control plane you need:
 - Outbound network access from the cluster to pull the Radius container images and Helm chart from `ghcr.io`.
 - For local clusters (kind or k3d): a container runtime such as Docker Desktop with at least 8 GB of memory allocated.
 
-Applications that use persistent volumes also need storage on the target workload cluster. For dynamic provisioning, configure a storage driver with the required permissions and a StorageClass. Recipes that do not select a class need a default StorageClass. If the recipe exposes a `storageClass` parameter, you can select a class without changing the cluster default. Radius and the Kubernetes Recipe Pack do not install cluster storage drivers or configure their cloud permissions.
-
 ### Supported Kubernetes clusters
 
 Radius is tested and validated against the following Kubernetes distributions:
@@ -41,6 +39,8 @@ Radius is tested and validated against the following Kubernetes distributions:
 - [kind](https://kind.sigs.k8s.io/)
 
 ### Persistent storage on Amazon EKS
+
+These steps prepare a workload cluster for the [default Kubernetes Recipe Pack's persistent-volume recipes]({{< ref "/management/recipe-packs#using-community-recipe-packs" >}}). They are not required to install the Radius control plane.
 
 On standard EKS clusters with EC2 worker nodes, Amazon EBS storage needs the EBS CSI driver, its IAM permissions, and a suitable StorageClass. A default StorageClass alone is not sufficient. Without these prerequisites, a PersistentVolumeClaim (PVC) can stay `Pending` and prevent its consuming Pod from being scheduled.
 
