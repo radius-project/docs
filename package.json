@@ -13,13 +13,14 @@
   "license": "Apache-2.0",
   "homepage": "https://docs.radapp.io",
   "devDependencies": {
-    "hugo-extended": "0.170.1",
+    "hugo-extended": "0.171.0",
     "rimraf": "^6.1.4",
     "sass-embedded": "1.108.2"
   },
   "overrides": {
     "hugo-extended": {
-      "adm-zip": "0.6.1"
+      "adm-zip": "0.6.1",
+      "tar": "^8.0.3"
     }
   },
   "scripts": {

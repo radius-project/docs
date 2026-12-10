@@ -29,7 +29,7 @@ npm start
 
 Open the URL printed by Hugo. In a Codespace, the container runs `npm ci` for you. To build the static site instead, run `npm run build`; Hugo writes it to `public/`.
 
-The lockfile supplies Hugo and Dart Sass; no global installation is needed. After updating Docsy in `go.mod`, run `npm run hugo -- mod npm pack` and `npm install` to refresh the theme workspace and lockfile. The `adm-zip` override pins the Hugo installer's patched ZIP reader on Windows; remove it once `hugo-extended` requires a patched version.
+The lockfile supplies Hugo and Dart Sass; no global installation is needed. After updating Docsy in `go.mod`, run `npm run hugo -- mod npm pack` and `npm install` to refresh the theme workspace and lockfile. The `adm-zip` override pins the Hugo installer's patched ZIP reader on Windows; remove it once `hugo-extended` requires a patched version. The `tar` override moves the installer's Linux archive extractor to patched `tar` 8, which needs Node.js 22 or later; remove it once `hugo-extended` requires `tar` 8.
 
 ### Validate Bicep configuration
 
