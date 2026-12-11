@@ -40,7 +40,7 @@ rad app delete my-app --force
 
 ```
   -a, --application string   The application name
-      --force[=true|false]   Force the operation even if the resource is in a non-terminal provisioning state
+      --force[=true|false]   Force the operation even if the resource is in a non-terminal provisioning state or Radius can't confirm which resources a failed recipe deployment created
   -g, --group string         The resource group name
   -h, --help[=true|false]    help for delete
   -w, --workspace string     The workspace name
