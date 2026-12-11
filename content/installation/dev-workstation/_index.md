@@ -18,7 +18,7 @@ Setting up a developer workstation is very similar to [installing Radius]({{< re
 
 The [Radius CLI]({{< ref "/installation/cli" >}}) (`rad`) is the primary tool for deploying and managing Radius applications.
 
-For released Radius 0.62, retain the [ACR configuration below](#released-radius-062). Before using the GHCR examples for development or a future release, check the [Radius and Bicep compatibility requirements]({{< ref "/installation/cli#bicep-compatibility-for-ghcr" >}}).
+For Radius 0.63, install the CLI and [check its Bicep compiler version]({{< ref "/installation/cli#bicep-compatibility-for-ghcr" >}}) before restoring extensions from GitHub Container Registry (GHCR).
 
 {{< read file="/shared-content/installation/rad-cli/install-rad-cli.md" >}}
 
@@ -41,7 +41,7 @@ rad initialize
 Because Radius is already installed in the cluster, `rad initialize` does not install the control plane again. Instead, it:
 
 - Creates a Radius Workspace that points the `rad` CLI at your existing Radius installation.
-- Writes a `bicepconfig.json` into the current directory so you can author Radius resource types in Bicep.
+- Writes a `bicepconfig.json` into the current directory if one does not already exist.
 
 Select `Yes` when prompted to set up the application in the current directory.
 
@@ -49,7 +49,7 @@ Select `Yes` when prompted to set up the application in the current directory.
 
 When you install Radius, via `rad install` or `rad initialize`, a set of out-of-the-box Resource Types are created along with a Bicep extension for each Resource Type. If additional Resource Types have been created in the Radius control plane, a new Bicep extension for those Resource Types must be created and distributed to each developer workstation so that everyone is using the same set of Resource Types.
 
-[`rad bicep publish-extension`]({{< ref rad_bicep_publish-extension >}}) compiles the Resource Types into a Bicep extension. Publish it to an Azure Container Registry (ACR) to share across a team, or write it to a local file for testing or for distributing alongside your application.
+[`rad bicep publish-extension`]({{< ref rad_bicep_publish-extension >}}) compiles your team's Resource Types into a custom Bicep extension. The examples below publish it to a private Azure Container Registry (ACR) or write it to a local file. You do not need to publish the public Radius or AWS extensions.
 
 {{< tabs "Azure Container Registry" "Local file" >}}
 
@@ -83,9 +83,37 @@ Once the extension is published, each developer references it from their `bicepc
 
 `rad initialize` generates a `bicepconfig.json` that includes the **`radius`** extension, which configures the Bicep extension for all out-of-the-box Resource Types. Existing files are not overwritten. Bicep resolves this file from the same directory as your Bicep files, or the nearest parent directory.
 
+### Released Radius 0.63
+
+When upgrading an application to Radius 0.63, update its `bicepconfig.json` to use the public GHCR references and enable OCI. Include `aws` if your application uses AWS resource types. Keep your other extensions and settings.
+
+```json
+{
+  "experimentalFeaturesEnabled": {
+    "ociEnabled": true
+  },
+  "extensions": {
+    "radius": "br:ghcr.io/radius-project/bicep-types-radius:0.63",
+    "aws": "br:ghcr.io/radius-project/bicep-types-aws:0.63"
+  }
+}
+```
+
+Enable `experimentalFeaturesEnabled.ociEnabled` in each application or sample configuration that references GHCR. A nearer `bicepconfig.json` takes precedence over a parent configuration.
+
+### Extension tags and digests {#development-and-future-ghcr-releases}
+
+The `0.63` channel tag advances to the newest approved stable release in that minor line. Use a full `major.minor.patch` tag to select a specific release. CI publishes full stable versions only once; the registry does not prevent overwrites.
+
+For a release candidate, use the full prerelease version exactly as published, preserving `rc.N` or `rcN` spelling. Do not substitute a stable channel, `latest`, or `edge` when the selected release artifact is unavailable.
+
+For development builds, use `edge`. GHCR `latest` selects the newest approved stable release, unlike the legacy ACR `latest` development tag. These tag meanings apply to both the Radius and AWS extension packages.
+
+To pin exact content instead of a tag, use `br:ghcr.io/radius-project/bicep-types-radius@sha256:<manifest-digest>` (or the same syntax with `bicep-types-aws`). Use the manifest's 64-character lowercase hexadecimal digest, not a Git commit SHA. Digest pinning does not prevent deletion of the package content.
+
 ### Released Radius 0.62
 
-Keep the ACR references for applications using the released 0.62 contract. Include `aws` only if your application uses AWS resource types; preserve any other extensions and settings in your configuration.
+If your application remains on Radius 0.62, keep its ACR references. Include `aws` only if you use AWS resource types.
 
 ```json
 {
@@ -96,34 +124,9 @@ Keep the ACR references for applications using the released 0.62 contract. Inclu
 }
 ```
 
-A future patch or release candidate in the same minor line may use a different publishing contract. Follow that release's published configuration rather than inferring the registry from its minor version.
+### Add a team extension
 
-### Development and future GHCR releases
-
-Use `edge` for development. For a future release, use GHCR only after its [release and artifact prerequisites]({{< ref "/installation/cli#bicep-compatibility-for-ghcr" >}}) are satisfied. A release with GHCR defaults generates the following configuration with OCI enabled; migrate an older file only when adopting that release's contract.
-
-```json
-{
-  "experimentalFeaturesEnabled": {
-    "ociEnabled": true
-  },
-  "extensions": {
-    "radius": "br:ghcr.io/radius-project/bicep-types-radius:<release-version>"
-  }
-}
-```
-
-Replace `<release-version>` with the `major.minor` stable channel for your compatible Radius release, or its full `major.minor.patch` version to select a specific approved release. Channel tags are mutable and advance to the newest approved stable release in that line. Full stable versions are published once by CI policy; the registry does not enforce protection against overwrites.
-
-For a release candidate, use the full prerelease version exactly as published, preserving `rc.N` or `rcN` spelling. Do not substitute a stable channel, `latest`, or `edge` when the selected release artifact is unavailable.
-
-For development builds, use `edge`. GHCR `latest` selects the newest approved stable release, unlike the legacy ACR `latest` development tag. These tag meanings apply to both the Radius and AWS extension packages.
-
-To pin exact content instead of a tag, use `br:ghcr.io/radius-project/bicep-types-radius@sha256:<manifest-digest>` (or the same syntax with `bicep-types-aws`). Use the manifest's 64-character lowercase hexadecimal digest, not a Git commit SHA. Digest pinning does not prevent deletion of the package content.
-
-Generic OCI support must be enabled in every effective `bicepconfig.json` that references GHCR. If an application or sample directory has its own configuration file, include `experimentalFeaturesEnabled.ociEnabled` there as well instead of relying on the parent configuration.
-
-To author against Resource Types that your team has [published as a Bicep extension](#distribute-bicep-extensions-to-developers), add that extension to the `extensions` map alongside `radius`. The examples below use the development/future GHCR configuration; a released 0.62 application keeps its Radius ACR reference. Reference your team's ACR-published extension by its registry path, or a local extension by its path on disk:
+To use Resource Types that your team has [published as a Bicep extension](#distribute-bicep-extensions-to-developers), add the registry reference or local file to the `extensions` map. These examples use Radius 0.63:
 
 {{< tabs "Azure Container Registry" "Local file" >}}
 
@@ -135,7 +138,7 @@ To author against Resource Types that your team has [published as a Bicep extens
     "ociEnabled": true
   },
   "extensions": {
-    "radius": "br:ghcr.io/radius-project/bicep-types-radius:<release-version>",
+    "radius": "br:ghcr.io/radius-project/bicep-types-radius:0.63",
     "mycompany": "br:mycompany.azurecr.io/radius-resources:v1"
   }
 }
@@ -151,7 +154,7 @@ To author against Resource Types that your team has [published as a Bicep extens
     "ociEnabled": true
   },
   "extensions": {
-    "radius": "br:ghcr.io/radius-project/bicep-types-radius:<release-version>",
+    "radius": "br:ghcr.io/radius-project/bicep-types-radius:0.63",
     "mycompany": "./mycompany-radius-resources.tgz"
   }
 }

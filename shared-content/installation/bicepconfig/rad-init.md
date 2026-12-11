@@ -1,4 +1,4 @@
-1. Install the Radius CLI for your application. Released 0.62 applications retain their [ACR configuration]({{< ref "/installation/dev-workstation#released-radius-062" >}}); development and future GHCR releases follow the [GHCR prerequisites]({{< ref "/installation/cli#bicep-compatibility-for-ghcr" >}}).
+1. [Install the Radius 0.63 CLI and its Bicep compiler]({{< ref "/installation/cli" >}}).
 
 1. Create a new directory for your app and navigate into it:
 
@@ -7,10 +7,10 @@
     cd first-app
     ```
 
-1. Initialize Radius. Select `Yes` when asked to setup application in the current directory.  
+1. Initialize Radius. Select `Yes` when asked to set up the application in the current directory.
 
     ```bash
     rad init
     ```
 
-This generates a new `bicepconfig.json` for the installed CLI. Retain ACR references for the released 0.62 contract. A future release with GHCR defaults generates [GHCR references with OCI enabled]({{< ref "/installation/dev-workstation#configure-bicepconfigjson" >}}). Existing files are not overwritten; migrate them only when adopting that release's published contract, preserving explicit versions and custom extensions.
+Radius 0.63 creates a `bicepconfig.json` with the public Radius extension from GHCR and OCI enabled. `rad init` does not overwrite existing files. When upgrading an existing application, [update its extension references and OCI setting]({{< ref "/installation/dev-workstation#released-radius-063" >}}) and keep your custom extensions.
