@@ -62,6 +62,7 @@ in an explicitly authored `secretKeyRef`.
 | Property | Type | Description |
 |----------|------|-------------|
 | `application` | string | (Optional) The Radius Application ID. `myApplication.id` for example. |
+| `awsIamPolicy` | string | (Read Only) A JSON IAM policy document that grants access to the search service. Set by Recipes whose service authorizes apps with IAM credentials instead of an API key, such as the Amazon OpenSearch Service Recipe in the aws-eks pack. That pack's containers Recipe adds it to the IAM role of each connected container. It isn't injected as an environment variable. |
 | `codeReference` | string | Optional URI to the source code of this resource type. ex: https://github.com/radius-project/radius/blob/4fab87e8127adf1db6f43b7029d5235fbe82c5c9/cmd/controller/main.go#L27 |
 | `connections` | [object](#connections) | Map of connection name to connection data. |
 | `endpoint` | string | The endpoint used to connect to the search service. Mapped from the recipe module's output. |

@@ -14,15 +14,30 @@ application definition Bicep file. The Azure recipe uses Cosmos DB for
 MongoDB and exposes its endpoint and connection string as resource
 properties.
 ```bicep
+@secure()
+param mongoPassword string
+
 resource database 'Radius.Data/mongoDatabases@2025-08-01-preview' = {
   name: 'mongo'
   properties: {
     environment: environment
     application: myApplication.id
     database: 'mongo_db'
+    // From a @secure() parameter. Keep the same value on every deploy.
+    password: mongoPassword
   }
 }
 ```
+
+`password` is the administrator password for Recipes that create the
+database with one, such as the AWS Recipe on Amazon DocumentDB. It is
+optional: the Azure Recipe ignores it, because Cosmos DB makes its own
+keys. The Kubernetes Recipes ignore it too: the Bicep Recipe reads a
+Kubernetes Secret, and the Terraform Recipe reads one or generates a
+password. Without it, the AWS Recipe reads the password from a
+Kubernetes Secret. Generate
+it once, for example with `openssl rand -hex 16`, and pass the same value
+on every deploy: a new value changes the database password.
 
 To connect your container to the database, create a connection from the
 Container resource to the database as shown below.
@@ -76,6 +91,7 @@ surface stay identical.
 | `database` | string | (Optional) The Mongo database name. Defaults to `mongo_db` if not provided. |
 | `endpoint` | string | The endpoint used to connect to the database. Mapped from the recipe module's output. |
 | `environment` | string | (Required) The Radius Environment ID. Typically set by the rad CLI. Typically value should be `environment`. |
+| `password` | string | (Optional) The administrator password. The AWS Recipe uses it for Amazon DocumentDB, and reads a Kubernetes Secret when it's not set. The Azure and Kubernetes Recipes ignore it. Keep the same value on every deploy. Marked `x-radius-sensitive`: Radius encrypts it at rest, redacts it on reads, and exposes it decrypted only to the recipe as `{{context.resource.properties.password}}`. |
 | `secrets` | [object](#secrets) | (Read-only) Recipe secrets. The reserved `name` sub-property references the managed Radius.Security/secrets resource Radius materializes from the Recipe's `result.secrets`; the other sub-properties declare secret keys whose values are written only into that managed secret (never onto this resource). Consumers bind a key into a container env var via `secretKeyRef`, using `<resource>.properties.secrets.name` as `secretName`. |
 
 ## Object Properties
