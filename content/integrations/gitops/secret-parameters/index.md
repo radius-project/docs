@@ -6,17 +6,9 @@ description: "Set up namespace-local Secret permissions and troubleshoot Secret-
 weight: 110
 ---
 
-As a platform operator, use this guide to let Radius read approved Kubernetes Secrets for GitOps deployments. Set up access and provision the Secret before an Application developer follows the [Secret-backed parameter workflow]({{< ref "/integrations/gitops#use-secret-backed-parameters" >}}).
+Use this guide to let Radius read approved Kubernetes Secrets for GitOps deployments. Set up access and provision the Secret before an Application developer follows the [Secret-backed parameter workflow]({{< ref "/integrations/gitops#use-secret-backed-parameters" >}}).
 
 The examples use the `app` deployment namespace, a Secret named `database-credentials` with a `password` key, and a Radius controller installed in `radius-system`.
-
-## Before you begin
-
-Use matching versions of the Radius controller and CRDs. Upgrade them together before creating objects that use references. Do not run mixed controller versions or downgrade while those objects exist. See [migration guidance]({{< ref "/integrations/gitops#migrate-existing-literal-inputs" >}}) before changing an existing installation.
-
-Only trusted authors should be able to register or change a watched `GitRepository` containing `radius-gitops-config.yaml`: Radius can deploy the templates they supply. Platform operators must also trust those templates. A source in `flux-system` can deploy to another namespace, such as `app`.
-
-The reader's RBAC permissions limit which Secrets it can read in the destination namespace. They do not control which sources can deploy there or provide isolation from hostile tenants. All deployment authors targeting that namespace share its approved Secret access. Templates can also expose credentials through the resources they create. Control who can change sources, templates, destination namespaces, service accounts, and RBAC.
 
 ## Grant access to approved Secrets
 
@@ -102,24 +94,9 @@ Radius does not decrypt files in raw Flux source artifacts. With SOPS, configure
 
 Once access and the Secret are ready, the Application developer can [add the parameter reference]({{< ref "/integrations/gitops#step-2-add-the-parameter-reference" >}}).
 
-## Check rotation and input status
-
-Rotate the credential through the tool that provisions it. Ready deployments check for changes on a 60-second baseline with up to 20% jitter. Active deployments, retry backoff, and controller load can delay when the new value takes effect, so this interval is not a rotation deadline. You cannot configure the polling interval through a user-facing setting.
-
-Radius uses Secret UID/resourceVersion metadata to detect changes. Updating only the metadata or recreating the Secret can trigger another deployment. If inputs change during a deployment, Radius handles them after that operation finishes. `status.attemptedInputRevision` records the attempt. `status.appliedInputRevision` advances after both deployment and output tracking succeed:
-
-```bash
-kubectl get deploymenttemplate app.bicep -n app \
-  -o jsonpath='{.status.attemptedInputRevision}{"\n"}{.status.appliedInputRevision}{"\n"}'
-```
-
-Radius does not take ownership of externally provisioned Secrets. Removing a reference or deleting a deployment leaves those Secrets in place. Use their provisioning tool to manage retention.
-
 ## Troubleshoot Secret inputs
 
 If a Secret or key is missing, access is denied, or a value is invalid, Radius fails before starting a new deployment and retries with backoff. A failed input lookup leaves previously deployed resources unchanged. Fix the provisioning or permissions and wait for a retry. Radius does not substitute a default or plaintext value.
-
-A key with an empty value supplies an empty string if the template's constraints allow it; a missing key fails. Radius preserves whitespace and rejects invalid UTF-8 or values that violate secure-string constraints. You can use up to 64 references, with a limit of 64 KiB per value and 256 KiB across all resolved inputs.
 
 Check deployment status and events for these diagnostics:
 

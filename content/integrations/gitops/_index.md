@@ -179,11 +179,7 @@ The workflow has three steps:
 
 ### Step 1: Prepare access and the Secret
 
-Before deploying, ask your platform operator to complete the [Secret access setup]({{< ref "/integrations/gitops/secret-parameters" >}}). It creates the fixed `radius-deployer` reader account and grants GET access only to approved Secrets in the deployment namespace. For this example, the operator provisions `database-credentials` with a `password` key in `app`.
-
-Only trusted authors should be able to change watched sources or templates. Reader RBAC does not authorize sources or isolate hostile tenants; deployment authors targeting a namespace share its approved Secret access. Templates can expose credentials through the resources they create. See the [operator trust and access requirements]({{< ref "/integrations/gitops/secret-parameters#before-you-begin" >}}).
-
-Use matching versions of the Radius controller and CRDs. Both the local CLI and the controller need Bicep 0.37.4 or later to compile `externalInput()`. The Secret must exist in the deployment namespace, even when the Flux source is in `flux-system`. You do not need Argo CD.
+Before deploying, complete the [Secret access setup]({{< ref "/integrations/gitops/secret-parameters" >}}). It creates the `radius-deployer` reader account and grants GET access only to approved Secrets in the deployment namespace. For this example, provision  `database-credentials` with a `password` key in `app`.
 
 ### Step 2: Add the parameter reference
 
@@ -215,49 +211,30 @@ config:
     resourceGroup: default
 ```
 
-Each reference must bind directly to a declared secure string. Radius rejects expressions that combine or transform `externalInput()`, a `namespace` field, secure objects, and parameters with both a reference and a literal or default. Unsupported or incomplete bindings also fail.
+## Step 3: Verify the deployment
 
-For local manifest generation with a matching Radius CLI, run:
-
-```bash
-rad bicep generate-kubernetes-manifest app.bicep \
-  -g default -p @app.bicepparam -d app.yaml
-```
-
-You can generate the manifest before creating the Secret or reader account. The generated `DeploymentTemplate` stores this reference under `spec`, alongside the compiled template and any ordinary `parameters`:
-
-```yaml
-parameterReferences:
-  databasePassword:
-    secretKeyRef:
-      name: database-credentials
-      key: password
-```
-
-For Flux deployments, Radius compiles each Secret binding into `DeploymentTemplate.spec.parameterReferences`. Source compilation, manifest generation, and manifest comparison keep the reference without reading the Secret value. The shared Radius deployment controller reads it when preparing a deployment.
-
-### Step 3: Deploy and verify
-
-Commit and push the files containing the references, then [verify the Flux source and deployment](#step-3-verify-the-deployment). This command shows the reference and status without displaying Secret data or existing literal parameters:
+Check whether Flux has fetched the repository:
 
 ```bash
-kubectl get deploymenttemplate app.bicep -n app \
-  -o jsonpath='{.spec.parameterReferences}{"\n"}{.status.phrase}{"\n"}{.status.coordinator.message}{"\n"}'
+flux get sources git radius-flux-app
 ```
 
-After the deployment is ready, rotate the credential through the tool that provisions it. Radius checks for changes and redeploys without changes to Git, the generated manifest, or the reference. Updates are not immediate; see [rotation timing and status]({{< ref "/integrations/gitops/secret-parameters#check-rotation-and-input-status" >}}) for polling and retry behavior.
+Then inspect the `DeploymentTemplate` created by Radius:
 
-If an input is missing, denied, or invalid, Radius reports a failure before starting a new deployment. Fix the Secret or permissions and wait for a retry. See [Secret input troubleshooting]({{< ref "/integrations/gitops/secret-parameters#troubleshoot-secret-inputs" >}}) for diagnostics, permission checks, and input limits.
+```bash
+kubectl get deploymenttemplates -A
+kubectl describe deploymenttemplate app.bicep -n app
+```
 
-Removing a reference or deleting the deployment leaves externally provisioned Secrets in place. Manage their retention through the provisioning tool.
+A ready `DeploymentTemplate` indicates that Radius compiled the Bicep file and completed the deployment. Use [`rad app graph`]({{< ref rad_application_graph >}}) with the Application name declared in the Bicep file to inspect the resulting Application graph:
 
-### Migrate existing literal inputs
+```bash
+rad application graph --application <application-name>
+```
 
-You can migrate one parameter at a time; adoption is optional. Upgrade the CRDs and controller together before creating objects that use references. Do not run mixed controller versions or downgrade while these objects exist. Before downgrading, migrate the deployments to inputs supported by the target controller and let the newer controller finish reconciling them. Moving credentials back inline exposes them again.
+## Step 4: Update a deployment
 
-For each credential, remove the literal assignment and any template default, add the direct reference, and set up the Secret and reader permissions in the deployment namespace. Literal values remain visible in generated manifests and `DeploymentTemplate.spec.parameters`, even when declared `@secure()`.
-
-Rotate any credentials you previously supplied inline. Editing current files and objects does not erase copies in Git history, generated artifacts, logs, backups, or other storage. Keeping references in deployment objects does not guarantee that the deployment engine erases stored credentials or that every provider redacts them.
+Update the Bicep definition, its parameter file, or its entry in `radius-gitops-config.yaml`, then commit and push the change. Flux publishes the new revision, and Radius updates the corresponding `DeploymentTemplate` and deployed resources.
 
 ## Remove a deployment
 
