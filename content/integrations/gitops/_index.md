@@ -169,7 +169,7 @@ Update the Bicep definition, its parameter file, or its entry in `radius-gitops-
 
 ## Use Secret-backed parameters
 
-Use Secret-backed parameters to pass sensitive values, such as passwords, to an Application without putting the values in your parameter file. The file references a Kubernetes Secret, which Radius reads when preparing the deployment. This keeps the referenced value out of Git and the generated deployment manifest. You still need to protect the Secret and any downstream systems that receive it.
+Use Secret-backed parameters to pass a password or another sensitive value to an Application without putting it in your parameter file. The file names a Kubernetes Secret and a key within it. Radius reads that value when preparing the deployment, so the value stays out of Git and the generated deployment manifest. You still need to protect the Secret and any downstream systems that receive it.
 
 The workflow has three steps:
 
@@ -179,7 +179,7 @@ The workflow has three steps:
 
 ### Step 1: Prepare access and the Secret
 
-Before deploying, complete the [Secret access setup]({{< ref "/integrations/gitops/secret-parameters" >}}). It creates the `radius-deployer` reader account and grants GET access only to approved Secrets in the deployment namespace. For this example, provision  `database-credentials` with a `password` key in `app`.
+Have a platform operator complete the [Secret access setup]({{< ref "/integrations/gitops/secret-parameters" >}}) before deploying. The operator creates the `radius-deployer` reader account, grants GET access only to approved Secrets, and provisions `database-credentials` with a `password` key in the `app` deployment namespace.
 
 ### Step 2: Add the parameter reference
 
@@ -190,7 +190,7 @@ In your existing `app.bicep`, declare a secure string without a default. Use thi
 param databasePassword string
 ```
 
-Keep the link to that template in `app.bicepparam`:
+In `app.bicepparam`, keep the link to the template and bind the parameter to the Secret's `password` key:
 
 ```bicep
 using './app.bicep'
@@ -211,30 +211,11 @@ config:
     resourceGroup: default
 ```
 
-## Step 3: Verify the deployment
+### Step 3: Deploy and verify
 
-Check whether Flux has fetched the repository:
+Commit and push the updated Bicep, parameter, and configuration files to the branch watched by Flux. Then [verify the deployment](#step-3-verify-the-deployment). Wait for Flux to fetch your new revision and for the `DeploymentTemplate` to become ready.
 
-```bash
-flux get sources git radius-flux-app
-```
-
-Then inspect the `DeploymentTemplate` created by Radius:
-
-```bash
-kubectl get deploymenttemplates -A
-kubectl describe deploymenttemplate app.bicep -n app
-```
-
-A ready `DeploymentTemplate` indicates that Radius compiled the Bicep file and completed the deployment. Use [`rad app graph`]({{< ref rad_application_graph >}}) with the Application name declared in the Bicep file to inspect the resulting Application graph:
-
-```bash
-rad application graph --application <application-name>
-```
-
-## Step 4: Update a deployment
-
-Update the Bicep definition, its parameter file, or its entry in `radius-gitops-config.yaml`, then commit and push the change. Flux publishes the new revision, and Radius updates the corresponding `DeploymentTemplate` and deployed resources.
+If the deployment fails while reading an input, follow the [Secret input troubleshooting steps]({{< ref "/integrations/gitops/secret-parameters#troubleshoot-secret-inputs" >}}) to check provisioning and permissions without printing credentials.
 
 ## Remove a deployment
 

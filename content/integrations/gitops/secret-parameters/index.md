@@ -6,7 +6,7 @@ description: "Set up namespace-local Secret permissions and troubleshoot Secret-
 weight: 110
 ---
 
-Use this guide to let Radius read approved Kubernetes Secrets for GitOps deployments. Set up access and provision the Secret before an Application developer follows the [Secret-backed parameter workflow]({{< ref "/integrations/gitops#use-secret-backed-parameters" >}}).
+As a platform operator, grant Radius access to the Secrets an Application needs. Create the reader account and permissions, then provision the Secret before the Application developer [adds the parameter reference]({{< ref "/integrations/gitops#use-secret-backed-parameters" >}}).
 
 The examples use the `app` deployment namespace, a Secret named `database-credentials` with a `password` key, and a Radius controller installed in `radius-system`.
 
@@ -18,7 +18,7 @@ Create the destination namespace before setting up its Secrets and permissions:
 kubectl create namespace app --dry-run=client -o yaml | kubectl apply -f -
 ```
 
-Save the following as `radius-secret-inputs.yaml`. Platform operators manage the fixed `radius-deployer` service account in the `DeploymentTemplate` namespace. The controller checks that the account exists, then impersonates it to make fresh Secret GET requests. If that read fails, the controller does not use its own Secret permissions to try again.
+Save the following as `radius-secret-inputs.yaml`. It creates the fixed `radius-deployer` service account in the `DeploymentTemplate` namespace and grants the reader and controller their permissions. The controller checks that the account exists, then impersonates it to make fresh Secret GET requests. If a read fails, the controller does not retry with its own Secret permissions. Platform operators manage this account.
 
 ```yaml
 apiVersion: v1
@@ -96,7 +96,7 @@ Once access and the Secret are ready, the Application developer can [add the par
 
 ## Troubleshoot Secret inputs
 
-If a Secret or key is missing, access is denied, or a value is invalid, Radius fails before starting a new deployment and retries with backoff. A failed input lookup leaves previously deployed resources unchanged. Fix the provisioning or permissions and wait for a retry. Radius does not substitute a default or plaintext value.
+If a Secret or key is missing, access is denied, or a value is invalid, Radius reports a failure before starting a new deployment and retries with backoff. Previously deployed resources stay unchanged when an input lookup fails. Correct the provisioning or permissions and wait for a retry. Radius does not substitute a default or plaintext value.
 
 Check deployment status and events for these diagnostics:
 
