@@ -81,7 +81,7 @@ Radius is an open-source application platform for AWS, Azure, and local Kubernet
   [**Author Recipes →**]({{< ref "extensibility/custom-recipes" >}})
   {{% /card %}}
   {{% card header="**🔄 GitOps**" %}}
-  Deploy and manage Radius applications through your GitOps workflows using tools like Flux.
+  Deploy and manage Radius applications through your GitOps workflows using tools like Argo CD and Flux.
 
   [**Deploy with GitOps →**]({{< ref "integrations/gitops" >}})
   {{% /card %}}
