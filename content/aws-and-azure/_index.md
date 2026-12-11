@@ -24,6 +24,7 @@ The Radius control plane runs on a [supported Kubernetes cluster]({{< ref "/inst
 3. **Assign Recipe Packs.** Choose or author recipes for the target cloud, then assign their Recipe Packs to the Environment. See [Manage Recipe Packs]({{< ref "/management/recipe-packs" >}}). Each Resource Type the application uses needs a recipe, and the assigned packs must not define duplicate recipes for the same Resource Type.
 
 With the Environment configured, [deploy the application to it]({{< ref "/management/environments#target-the-environment" >}}).
+For an end-to-end walkthrough, see the [Multi-cloud deployment tutorial]({{< ref "/tutorials/multi-cloud-deployment" >}}).
 
 ## Supported cloud providers and identities
 

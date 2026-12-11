@@ -126,6 +126,6 @@ rad uninstall kubernetes --purge
 
 ## Next steps
 
-You have installed Radius, deployed the Radius Demo application, and connected it to a PostgreSQL database and an authored Secret. Continue with the hands-on labs for deeper, real-world scenarios.
+You have installed Radius, deployed the Radius Demo application, and connected it to a PostgreSQL database and an authored Secret. Continue with the multi-cloud deployment tutorial to deploy one application across local Kubernetes, AWS, and Azure.
 
-{{< button text="Next step: Explore the labs" page="getting-started/labs" >}}
+{{< button text="Next step: Multi-cloud deployment" page="tutorials/multi-cloud-deployment" >}}
