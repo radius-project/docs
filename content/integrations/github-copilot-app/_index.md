@@ -8,7 +8,7 @@ description: "Use Radius Canvas in the GitHub Copilot app to model, visualize, a
 ---
 
 {{% alert title="Preview release" color="info" %}}
-The Radius Canvas preview supports containerized applications deployed to Azure. Support for AWS is coming soon.
+The Radius Canvas preview supports containerized applications deployed to Azure and AWS.
 {{% /alert %}}
 
 The Radius integration for the GitHub Copilot app helps you model, visualize, and deploy applications directly from your source code repository. In Copilot chat, ask Copilot to analyze your repository. Radius creates an application model that captures your workloads, dependencies, connections, and infrastructure requirements. In Radius Canvas, you can review the application graph, configure a target Radius Environment, and plan and deploy the Application to the cloud, all without leaving the GitHub Copilot app.
@@ -47,13 +47,22 @@ Radius Canvas takes your Application through four stages:
 
 Because each stage uses the same application definition, the application model you review is also the model Radius uses to plan and deploy the Application.
 
-## Preview scope
+## Deployments to Azure and AWS
 
-The preview scope focuses on:
+The preview focuses on:
 
 - Modeling and deploying containerized applications with a Dockerfile.
 - Modeling and deploying one Application from a single repository.
-- Deploying Applications to Azure.
+- Deploying Applications to Azure and AWS.
+- One Environment per Kubernetes namespace.
+
+On AWS, the preview has these limits:
+
+- Only commercial AWS Regions are supported.
+- A deploy role fits about 14 Environments, because AWS limits the size of a role's inline policies.
+- Subnets must span at least two Availability Zones, with one subnet per zone. Local Zone, Wavelength Zone, and Outpost subnets aren't supported.
+- Containers get AWS credentials only on Linux EC2 nodes, not on Fargate or Windows nodes.
+- Each AWS service has its own limits, such as Regions and availability. See the [`aws-eks` Recipe Pack README](https://github.com/radius-project/resource-types-contrib/blob/main/recipe-packs/aws-eks/README.md).
 
 Support for additional application structures and cloud providers is planned for future releases.
 
