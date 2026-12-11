@@ -46,11 +46,45 @@ Before deploying an Application with Flux, verify that:
 - An existing Bicep file defines the Radius Application and resources to deploy.
 - A remote Git repository, such as GitHub or GitLab, is available to store the deployment files.
 
-{{% alert title="⚠️ Flux Network Policy" color="warning" %}}
-When installing Flux using the `flux bootstrap` or `flux install` commands, specify `--network-policy=false`, or configure the network policy to allow access from the `radius-system` namespace to the source controller. This access allows Radius to communicate with the Flux source controller and synchronize changes from your Git repository.
+### Allow Radius to download Flux artifacts
 
-For more information, see the [Flux network policy documentation](https://fluxcd.io/flux/installation/configuration/optional-components/#network-policies).
-{{% /alert %}}
+When you install Flux with `flux bootstrap` or `flux install`, its NetworkPolicies can block Radius from downloading repository artifacts. Add a rule that lets the Radius controller reach the source controller, and keep the existing policies enabled.
+
+Save this as `radius-flux-artifacts.yaml` and apply it with `kubectl apply -f radius-flux-artifacts.yaml`:
+
+```yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-radius-artifacts
+  namespace: flux-system
+spec:
+  podSelector:
+    matchLabels:
+      app: source-controller
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: radius-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: controller
+      ports:
+        - protocol: TCP
+          port: 9090
+```
+
+This rule allows only Radius controller pods in `radius-system` to connect to the source controller. Both the namespace and pod selectors must match. Change `metadata.namespace` if Flux is installed outside `flux-system`, and change the namespace selector if Radius is installed elsewhere. For custom installations, check the pod labels:
+
+```bash
+kubectl get pods -n flux-system -l app=source-controller --show-labels
+kubectl get pods -n radius-system -l app.kubernetes.io/name=controller --show-labels
+```
+
+If your cluster restricts outbound traffic from Radius, also allow this connection and DNS resolution. Your cluster's network plugin must support NetworkPolicy for these rules to take effect. See the [Flux network policy documentation](https://fluxcd.io/flux/installation/configuration/optional-components/#network-policies).
 
 ## Step 1: Configure the repository
 
@@ -83,6 +117,8 @@ Each entry under `config` supports these fields:
 | `resourceGroup` | No | Radius Resource Group where the template deploys resources. Defaults to the Bicep filename without `.bicep`. The Resource Group must already exist. |
 
 Add another entry under `config` for each additional Bicep deployment. Specify `namespace` and `resourceGroup` explicitly when the filename-derived defaults do not match the intended deployment scope.
+
+Don't put sensitive values directly in the parameter file. Instead, use [Secret-backed parameters](#use-secret-backed-parameters) to reference a Kubernetes Secret. The `@secure()` decorator alone doesn't prevent a literal value from appearing in the generated deployment object.
 
 Commit and push the deployment files:
 
@@ -131,6 +167,56 @@ rad application graph --application <application-name>
 
 Update the Bicep definition, its parameter file, or its entry in `radius-gitops-config.yaml`, then commit and push the change. Flux publishes the new revision, and Radius updates the corresponding `DeploymentTemplate` and deployed resources.
 
+## Use Secret-backed parameters
+
+Use Secret-backed parameters to pass a password or another sensitive value to an Application without putting it in your parameter file. The file names a Kubernetes Secret and a key within it. Radius reads that value when preparing the deployment, so the value stays out of Git and the generated deployment manifest. You still need to protect the Secret and any downstream systems that receive it.
+
+The workflow has three steps:
+
+1. Have a platform operator [prepare access and the Secret](#step-1-prepare-access-and-the-secret).
+1. [Add the parameter reference](#step-2-add-the-parameter-reference) to your linked Bicep parameter file.
+1. [Deploy and verify](#step-3-deploy-and-verify) the Application.
+
+### Step 1: Prepare access and the Secret
+
+Have a platform operator complete the [Secret access setup]({{< ref "/integrations/gitops/secret-parameters" >}}) before deploying. The operator creates the `radius-deployer` reader account, grants GET access only to approved Secrets, and provisions `database-credentials` with a `password` key in the `app` deployment namespace.
+
+### Step 2: Add the parameter reference
+
+In your existing `app.bicep`, declare a secure string without a default. Use this parameter where the Application needs the credential:
+
+```bicep
+@secure()
+param databasePassword string
+```
+
+In `app.bicepparam`, keep the link to the template and bind the parameter to the Secret's `password` key:
+
+```bicep
+using './app.bicep'
+
+param databasePassword = externalInput('radius.secretKeyRef', {
+  name: 'database-credentials'
+  key: 'password'
+})
+```
+
+Keep ordinary, non-sensitive assignments in the same file. Continue selecting that file in `radius-gitops-config.yaml`:
+
+```yaml
+config:
+  - name: app.bicep
+    params: app.bicepparam
+    namespace: app
+    resourceGroup: default
+```
+
+### Step 3: Deploy and verify
+
+Commit and push the updated Bicep, parameter, and configuration files to the branch watched by Flux. Then [verify the deployment](#step-3-verify-the-deployment). Wait for Flux to fetch your new revision and for the `DeploymentTemplate` to become ready.
+
+If the deployment fails while reading an input, follow the [Secret input troubleshooting steps]({{< ref "/integrations/gitops/secret-parameters#troubleshoot-secret-inputs" >}}) to check provisioning and permissions without printing credentials.
+
 ## Remove a deployment
 
 Remove a Bicep entry from `radius-gitops-config.yaml` and push the change when Flux should stop managing that deployment. To remove every deployment associated with the repository, use an empty configuration:
@@ -157,6 +243,8 @@ kubectl describe gitrepository radius-flux-app -n flux-system
 ```
 
 If Flux cannot fetch a private repository, review the `GitRepository` authentication and secret configuration in the [Flux documentation](https://fluxcd.io/flux/components/source/gitrepositories/#secret-reference).
+
+If the source is ready but Radius reports artifact download timeouts, check [artifact network access](#allow-radius-to-download-flux-artifacts). Flux may have fetched Git successfully while Radius still cannot reach the artifact endpoint. Check the namespace selectors, source-controller pod labels, and TCP port 9090 rule. Keep the existing policies enabled.
 
 ### Check the repository configuration
 
