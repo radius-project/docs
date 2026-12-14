@@ -14,7 +14,7 @@ The reference, not the value, is stored in the generated `DeploymentTemplate`. T
 The `@secure()` decorator alone doesn't keep a value out of Git or the `DeploymentTemplate`. A literal value assigned in a parameter file is stored in both. Use a Secret reference for every sensitive value.
 {{% /alert %}}
 
-## Workflow
+## Procedure summary
 
 1. A platform operator [sets up Secret access](#set-up-secret-access) and provisions the Secret in the deployment namespace.
 1. The Application developer [adds the parameter reference](#step-1-add-the-parameter-reference) to the Bicep parameter file.
