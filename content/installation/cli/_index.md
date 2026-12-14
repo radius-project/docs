@@ -13,21 +13,24 @@ aliases:
 
 The Radius command-line interface (`rad`) is the primary way to interact with Radius from your local machine. It is used to install the Radius control plane, create and manage Environments and Resource Groups, and deploy and manage Applications.
 
-Because Radius uses [Bicep](https://github.com/Azure/bicep) to define Applications and resources, the Bicep CLI is installed when the Radius CLI is installed. Radius uses the Bicep CLI to compile Bicep code into deployable JSON.
+Radius uses the [Bicep](https://github.com/Azure/bicep) CLI to compile Application and resource definitions into deployable JSON.
 
 Visit the [reference documentation]({{< ref "/reference/cli" >}}) to learn more about the Radius CLI and its commands.
 
 ## Bicep compatibility for GHCR
 
-Released Radius 0.62 applications continue to use the [ACR configuration for 0.62]({{< ref "/installation/dev-workstation#released-radius-062" >}}). Do not change those references to GHCR or development tags just because a newer compiler is installed.
+[Radius 0.63](https://github.com/radius-project/radius/releases/tag/v0.63.0) restores the public Radius and AWS Bicep extensions from GitHub Container Registry (GHCR). No Azure or GitHub login is required. Use the `0.63` tags for this release and `edge` only for development builds.
 
-The GHCR configuration examples in these edge docs are for development and future releases that adopt the production registry migration. They require a Radius release that bundles Bicep CLI **v0.45.6 or later**. [Radius v0.61.1](https://github.com/radius-project/radius/releases/tag/v0.61.1) bundles Bicep **v0.46.1** and meets this compiler requirement; this is not a minimum version for GHCR defaults. For generated GHCR configurations, use a Radius release whose release notes confirm the default-registry migration. Existing `bicepconfig.json` files are not overwritten by `rad initialize`.
+After installing the 0.63 CLI, download the Bicep compiler it uses and check the `BICEP` column for `0.46.1`:
 
-Public development `edge` artifacts do not establish that stable or release-candidate artifacts are available. Do not use these configurations for a released application until the corresponding public extension artifacts are published and validated with the released Radius CLI. Keep the selected release tag or manifest pin; a missing artifact is not a reason to switch to `edge` or `latest`. Radius releases that bundle Bicep v0.42.1 cannot restore these extensions.
+```bash
+rad bicep download
+rad version
+```
 
-Use `rad version` to check the Bicep version used by Radius. Installing a newer standalone Bicep CLI does not upgrade the compiler used by `rad`. Set `experimentalFeaturesEnabled.ociEnabled` to `true` in each effective `bicepconfig.json`, as shown in [Configure Bicep extensions]({{< ref "/installation/dev-workstation#configure-bicepconfigjson" >}}).
+Installing a standalone Bicep CLI does not change the compiler used by `rad`. When upgrading an application, [update its `bicepconfig.json` for 0.63]({{< ref "/installation/dev-workstation#released-radius-063" >}}): `rad init` does not overwrite existing files.
 
-The Radius and AWS Bicep extension packages have public development `edge` tags at `ghcr.io/radius-project/bicep-types-radius` and `ghcr.io/radius-project/bicep-types-aws`. Public tags can be restored anonymously; no Azure or GitHub registry login is required. The stable and release-candidate cutover remains gated on publication and verification of the selected versions. Authentication for private extension and recipe registries is unchanged.
+Applications that remain on 0.62 should keep their [Azure Container Registry (ACR) references]({{< ref "/installation/dev-workstation#released-radius-062" >}}).
 
 ## Install the Radius CLI
 
@@ -35,7 +38,7 @@ The Radius CLI is distributed as a single binary that can be installed on Linux,
 
 {{< read file="/shared-content/installation/rad-cli/install-rad-cli.md" >}}
 
-#### Optionally specify the installation directory
+### Optionally specify the installation directory
 
 {{< tabs "Linux and macOS" "Windows" >}}
 
