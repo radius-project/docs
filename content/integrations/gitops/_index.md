@@ -25,6 +25,7 @@ With GitOps, a Git repository is the version-controlled source of truth for your
 1. **Continuous deployment:** The GitOps tool detects new repository revisions, and Radius deploys the Bicep files they contain.
 1. **Reconciliation:** Each Bicep deployment is represented by a `DeploymentTemplate` that is created or updated with each revision. Deleting a `DeploymentTemplate` deletes the resources managed by that deployment.
 1. **Security and compliance:** Git history provides an auditable record of changes. Repository access, branch protection, and review policies remain managed through the Git provider and the GitOps tool.
+1. **Secret-backed parameters:** Parameter files can reference values in Kubernetes Secrets, so passwords and other sensitive values stay out of Git. See [Secret-backed parameters]({{< ref "/integrations/gitops/secret-parameters" >}}).
 
 ## Supported GitOps tools
 

@@ -38,11 +38,45 @@ Before deploying an Application with Flux, verify that:
 - An existing Bicep file defines the Radius Application and resources to deploy.
 - A remote Git repository, such as GitHub or GitLab, is available to store the deployment files.
 
-{{% alert title="⚠️ Flux Network Policy" color="warning" %}}
-When installing Flux using the `flux bootstrap` or `flux install` commands, specify `--network-policy=false`, or configure the network policy to allow access from the `radius-system` namespace to the source controller. This access allows Radius to communicate with the Flux source controller and synchronize changes from your Git repository.
+### Allow Radius to download Flux artifacts
 
-For more information, see the [Flux network policy documentation](https://fluxcd.io/flux/installation/configuration/optional-components/#network-policies).
-{{% /alert %}}
+When you install Flux with `flux bootstrap` or `flux install`, its NetworkPolicies can block Radius from downloading repository artifacts. Add a rule that lets the Radius controller reach the source controller, and keep the existing policies enabled.
+
+Save this as `radius-flux-artifacts.yaml` and apply it with `kubectl apply -f radius-flux-artifacts.yaml`:
+
+```yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-radius-artifacts
+  namespace: flux-system
+spec:
+  podSelector:
+    matchLabels:
+      app: source-controller
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: radius-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: controller
+      ports:
+        - protocol: TCP
+          port: 9090
+```
+
+This rule allows only Radius controller pods in `radius-system` to connect to the source controller. Both the namespace and pod selectors must match. Change `metadata.namespace` if Flux is installed outside `flux-system`, and change the namespace selector if Radius is installed elsewhere. For custom installations, check the pod labels:
+
+```bash
+kubectl get pods -n flux-system -l app=source-controller --show-labels
+kubectl get pods -n radius-system -l app.kubernetes.io/name=controller --show-labels
+```
+
+If your cluster restricts outbound traffic from Radius, also allow this connection and DNS resolution. Your cluster's network plugin must support NetworkPolicy for these rules to take effect. See the [Flux network policy documentation](https://fluxcd.io/flux/installation/configuration/optional-components/#network-policies).
 
 ## Step 1: Configure the repository
 
@@ -75,6 +109,8 @@ Each entry under `config` supports these fields:
 | `resourceGroup` | No | Radius Resource Group where the template deploys resources. Defaults to the Bicep filename without `.bicep`. The Resource Group must already exist. |
 
 Add another entry under `config` for each additional Bicep deployment. Specify `namespace` and `resourceGroup` explicitly when the filename-derived defaults do not match the intended deployment scope.
+
+Don't put sensitive values directly in the parameter file. Use [Secret-backed parameters]({{< ref "/integrations/gitops/secret-parameters" >}}) to reference a Kubernetes Secret instead.
 
 Commit and push the deployment files:
 
@@ -149,6 +185,8 @@ kubectl describe gitrepository radius-flux-app -n flux-system
 ```
 
 If Flux cannot fetch a private repository, review the `GitRepository` authentication and secret configuration in the [Flux documentation](https://fluxcd.io/flux/components/source/gitrepositories/#secret-reference).
+
+If the source is ready but Radius reports artifact download timeouts, check [artifact network access](#allow-radius-to-download-flux-artifacts). Flux may have fetched Git successfully while Radius still can't reach the artifact endpoint. Check the namespace selectors, source-controller pod labels, and TCP port 9090 rule. Keep the existing policies enabled.
 
 ### Check the repository configuration
 
