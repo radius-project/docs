@@ -18,9 +18,7 @@ The [rad CLI](https://github.com/radius-project/radius/tree/main/cmd/rad) refere
 
 Visit the [docs contribution guide](https://docs.radapp.io/edge/contributing/contributing-docs/) to learn how to contribute to the docs.
 
-To claim an unassigned issue, post a comment containing only `/assign`. The [Radius bot workflow](.github/workflows/radius-bot.yaml) assigns the commenter, including contributors without repository write access. It leaves existing assignees unchanged and ignores pull requests and bot comments. Like the core Radius workflow, it uses the standard GitHub Actions token; no additional bot secrets are required.
-
-Run its tests locally with `python3 -m unittest discover -s .github/scripts -p 'radius_bot_test.py'`.
+To claim an unassigned docs issue, comment `/assign`. The [Radius bot workflow](.github/workflows/radius-bot.yaml) assigns it to you and leaves existing assignees unchanged.
 
 ### Build or serve locally
 

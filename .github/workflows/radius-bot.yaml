@@ -14,23 +14,25 @@ jobs:
       github.repository == 'radius-project/docs' &&
       !github.event.issue.pull_request &&
       github.event.comment.user.type == 'User' &&
-      contains(github.event.comment.body, '/assign')
+      github.event.comment.body == '/assign'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     concurrency:
       group: radius-bot-${{ github.repository }}-${{ github.event.issue.number }}
       cancel-in-progress: false
     permissions:
-      contents: read
       issues: write
     steps:
-      - name: Check out trusted bot script
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          sparse-checkout: .github/scripts
-
-      - name: Process issue command
-        run: python3 .github/scripts/radius_bot.py
+      - name: Assign the commenter if the issue is unassigned
         env:
           GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          COMMENTER: ${{ github.event.comment.user.login }}
+        shell: bash
+        run: |
+          issue="repos/$GITHUB_REPOSITORY/issues/$ISSUE_NUMBER"
+          count=$(gh api "$issue" --jq '.assignees | length')
+          if [[ "$count" == 0 ]]; then
+            gh api "$issue/assignees" -f "assignees[]=$COMMENTER" |
+              jq -e --arg login "$COMMENTER" 'any(.assignees[]; .login == $login)'
+          fi
