@@ -21,7 +21,7 @@ The `@secure()` decorator alone doesn't keep a value out of Git or the `Deployme
 1. The developer [selects the parameter file](#step-2-select-the-parameter-file) for the GitOps tool.
 1. The developer commits the changes and [verifies the deployment](#step-3-deploy-and-verify).
 
-The examples use the `app` deployment namespace and a Secret named `database-credentials` with a `password` key.
+The examples in this guide use the `app` deployment namespace and a Secret named `database-credentials` with a `password` key.
 
 ## Step 1: Add the parameter reference
 
