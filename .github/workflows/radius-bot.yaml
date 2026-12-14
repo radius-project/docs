@@ -12,27 +12,28 @@ jobs:
   radius-bot:
     if: >-
       github.repository == 'radius-project/docs' &&
-      !github.event.issue.pull_request &&
       github.event.comment.user.type == 'User' &&
-      github.event.comment.body == '/assign'
+      startsWith(github.event.comment.body, '/')
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     concurrency:
       group: radius-bot-${{ github.repository }}-${{ github.event.issue.number }}
       cancel-in-progress: false
     permissions:
+      contents: read
       issues: write
     steps:
-      - name: Assign the commenter if the issue is unassigned
-        env:
-          GH_TOKEN: ${{ github.token }}
-          ISSUE_NUMBER: ${{ github.event.issue.number }}
-          COMMENTER: ${{ github.event.comment.user.login }}
-        shell: bash
-        run: |
-          issue="repos/$GITHUB_REPOSITORY/issues/$ISSUE_NUMBER"
-          count=$(gh api "$issue" --jq '.assignees | length')
-          if [[ "$count" == 0 ]]; then
-            gh api "$issue/assignees" -f "assignees[]=$COMMENTER" |
-              jq -e --arg login "$COMMENTER" 'any(.assignees[]; .login == $login)'
-          fi
+      - name: Check out the bot script
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          sparse-checkout: .github/scripts/radius-bot.js
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Handle bot command
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const handleCommand = require('./.github/scripts/radius-bot.js');
+            await handleCommand({ github, context });
