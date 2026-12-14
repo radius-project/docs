@@ -18,6 +18,8 @@ The [rad CLI](https://github.com/radius-project/radius/tree/main/cmd/rad) refere
 
 Visit the [docs contribution guide](https://docs.radapp.io/edge/contributing/contributing-docs/) to learn how to contribute to the docs.
 
+To claim an unassigned docs issue, comment `/assign`. The [Radius bot workflow](.github/workflows/radius-bot.yaml) assigns it to you and leaves existing assignees unchanged.
+
 ### Build or serve locally
 
 The repository root is the Hugo project. Use the Node.js version in [`.node-version`](.node-version) and Go as specified in [`go.mod`](go.mod). From the root:
