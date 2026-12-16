@@ -47,7 +47,7 @@ Radius Canvas takes your Application through four stages:
 
 Because each stage uses the same application definition, the application model you review is also the model Radius uses to plan and deploy the Application.
 
-## Deployments to Azure and AWS
+## Preview scope
 
 The preview focuses on:
 
@@ -56,13 +56,11 @@ The preview focuses on:
 - Deploying Applications to Azure and AWS.
 - One Environment per Kubernetes namespace.
 
-On AWS, the preview has these limits:
+On AWS, the preview also has these limits:
 
 - Only commercial AWS Regions are supported.
-- A deploy role fits about 14 Environments, because AWS limits the size of a role's inline policies.
-- Subnets must span at least two Availability Zones, with one subnet per zone. Local Zone, Wavelength Zone, and Outpost subnets aren't supported.
 - Containers get AWS credentials only on Linux EC2 nodes, not on Fargate or Windows nodes.
-- Each AWS service has its own limits, such as Regions and availability. See the [`aws-eks` Recipe Pack README](https://github.com/radius-project/resource-types-contrib/blob/main/recipe-packs/aws-eks/README.md).
+- One deploy role supports about 14 Environments.
 
 Support for additional application structures and cloud providers is planned for future releases.
 
