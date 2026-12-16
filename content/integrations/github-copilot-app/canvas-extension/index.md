@@ -15,6 +15,7 @@ The Radius Canvas preview supports containerized applications deployed to Azure 
 Before you begin, you need:
 
 - The latest version of the [GitHub Copilot app](https://docs.github.com/en/copilot/concepts/agents/github-copilot-app).
+- The [Kubernetes command-line tool (`kubectl`)](https://kubernetes.io/docs/tasks/tools/), installed and configured to access your AKS or EKS cluster.
 - The [GitHub CLI](https://cli.github.com/), installed and authenticated with package and workflow access:
 
   ```bash
@@ -23,7 +24,7 @@ Before you begin, you need:
 
 - A GitHub repository with a containerized application. You must own the repository or have write access to it. Fork the repository if necessary.
 
-You also need the following for your cloud:
+Choose your cloud to see its prerequisites:
 
 {{< tabs Azure AWS >}}
 
@@ -31,7 +32,6 @@ You also need the following for your cloud:
 
 - An Azure subscription. If you don't have one, [create one for free](https://azure.microsoft.com/pricing/purchase-options/azure-account).
 - An [Azure Kubernetes Service (AKS) cluster](https://learn.microsoft.com/azure/aks/learn/quick-kubernetes-deploy-cli).
-- The [Kubernetes command-line tool (`kubectl`)](https://kubernetes.io/docs/tasks/tools/), installed and configured to access your AKS cluster.
 - The [Azure CLI](https://learn.microsoft.com/cli/azure/install-azure-cli), installed and authenticated:
 
   ```bash
@@ -48,7 +48,6 @@ You also need the following for your cloud:
   - The [EKS Pod Identity Agent](https://docs.aws.amazon.com/eks/latest/userguide/pod-id-agent-setup.html) add-on, so your containers get AWS permissions. EKS Auto Mode clusters already include it.
   - Subnets in at least two Availability Zones, one subnet per zone.
   - If your Application uses persistent volumes, the [Amazon EBS CSI driver](https://docs.aws.amazon.com/eks/latest/userguide/ebs-csi.html) add-on and a default StorageClass. Clusters created with `eksctl` or the basic EKS console setup don't include them, unlike AKS.
-- The [Kubernetes command-line tool (`kubectl`)](https://kubernetes.io/docs/tasks/tools/), installed and configured to access your EKS cluster.
 - The [AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) version 2.15.3 or later, signed in to the AWS account, for example with `aws sso login`. If you use static credentials, run `aws configure` instead.
 - Permission for your AWS CLI sign-in to:
   - List and read EKS clusters and their add-ons, VPCs, subnets, route tables, and Availability Zones.
