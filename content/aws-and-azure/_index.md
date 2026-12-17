@@ -13,7 +13,7 @@ aliases:
   - /guides/installation/providers/overview/
 ---
 
-Radius supports deploying application resources to Amazon Web Services (AWS) and Microsoft Azure. The default Recipe Pack deploys resources to Kubernetes. To use AWS or Azure cloud services, configure credentials, a target Environment, and recipes for those services.
+Radius supports deploying application resources to Amazon Web Services (AWS) and Microsoft Azure. The default Recipe Pack deploys resources to Kubernetes, and containers can instead [run on a cloud container platform](#run-containers-on-a-cloud-container-platform) such as Azure Container Instances. To use AWS or Azure cloud services, configure credentials, a target Environment, and recipes for those services.
 
 The Radius control plane runs on a [supported Kubernetes cluster]({{< ref "/installation#supported-kubernetes-clusters" >}}), including Amazon EKS and Azure Kubernetes Service (AKS). Installing Radius on EKS or AKS does not, by itself, configure recipes to provision cloud services.
 
@@ -24,6 +24,14 @@ The Radius control plane runs on a [supported Kubernetes cluster]({{< ref "/inst
 3. **Assign Recipe Packs.** Choose or author recipes for the target cloud, then assign their Recipe Packs to the Environment. See [Manage Recipe Packs]({{< ref "/management/recipe-packs" >}}). Each Resource Type the application uses needs a recipe, and the assigned packs must not define duplicate recipes for the same Resource Type.
 
 With the Environment configured, [deploy the application to it]({{< ref "/management/environments#target-the-environment" >}}).
+
+## Run containers on a cloud container platform
+
+By default, `Radius.Compute/containers` resources run on Kubernetes. To run them on a managed cloud container platform instead, assign the Environment a Recipe Pack whose container recipe targets that platform. The application definition does not change. See [How to use other container platforms]({{< ref "/management/container-platforms" >}}) for how Recipe Packs select the container platform.
+
+| Cloud | Container platform | Guide |
+| ----- | ------------------ | ----- |
+| Azure | Azure Container Instances (ACI) | [Deploy containers to Azure Container Instances]({{< ref "/management/container-platforms/aci" >}}) |
 
 ## Supported cloud providers and identities
 
