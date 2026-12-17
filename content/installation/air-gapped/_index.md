@@ -223,6 +223,7 @@ rad install kubernetes \
   --chart radius-$RADIUS_VERSION.tgz \
   --set global.imageRegistry=${RADIUS_IMAGES:-$MIRROR/radius-project} \
   --set 'global.imagePullSecrets[0].name=registry-pull' \
+  --set global.terraform.enabled=true \
   --set global.terraform.initImage=$MIRROR/library/alpine:3.23.4 \
   --set global.terraform.downloadUrl=<URL of the Terraform zip> \
   --set encryption.rotation.enabled=false \
@@ -237,14 +238,14 @@ rad install kubernetes \
 
 These settings matter for a locked-down cluster:
 
-| Setting                                                      | Why                                                                                   |
-|--------------------------------------------------------------|---------------------------------------------------------------------------------------|
-| `global.imageRegistry`                                       | Pulls every Radius image from your registry                                           |
-| `global.imagePullSecrets`                                    | Uses your pull secret. Radius doesn't create it, so create it first                   |
-| `global.terraform.enabled=false`                             | Without Terraform: stops Radius from downloading Terraform from the internet          |
-| `global.terraform.initImage`, `global.terraform.downloadUrl` | With Terraform: installs Terraform from your registry and your web server             |
-| `encryption.rotation.enabled=false`                          | Turns off a key rotation job that uses an image from Docker Hub that you can't change |
-| `--contour-chart`, `--contour-set`                           | Installs Contour from your file and your registry                                     |
+| Setting                                                      | Why                                                                                                                                                            |
+|--------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `global.imageRegistry`                                       | Pulls every Radius image from your registry                                                                                                                    |
+| `global.imagePullSecrets`                                    | Uses your pull secret. Radius doesn't create it, so create it first                                                                                            |
+| `global.terraform.enabled=false`                             | Without Terraform: stops Radius from downloading Terraform from the internet                                                                                   |
+| `global.terraform.initImage`, `global.terraform.downloadUrl` | With Terraform: installs Terraform from your registry and your web server. Keep `global.terraform.enabled=true`, because `--reinstall` keeps the earlier value |
+| `encryption.rotation.enabled=false`                          | Turns off a key rotation job that uses an image from Docker Hub that you can't change                                                                          |
+| `--contour-chart`, `--contour-set`                           | Installs Contour from your file and your registry                                                                                                              |
 
 If your registry uses a private CA, add `--set-file global.rootCA.cert=<ca.pem>` so Radius trusts it when it reads Recipes from your registry. Use `global.rootCA.cert`, not `global.appendRootCA.cert`. The second one adds containers that pull from Docker Hub.
 
