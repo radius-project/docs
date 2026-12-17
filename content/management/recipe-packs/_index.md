@@ -111,6 +111,87 @@ The command prompts for confirmation, removes the Recipe Pack from every Environ
 
 Use `--yes` only in automation where the deletion has already been validated.
 
+## Use Recipes from your own registry
+
+If your cluster can only pull from your own registry, your Recipe Packs must point at Recipes there. First install Radius and copy the core Recipes to your registry, as in [Install Radius in an air-gapped cluster]({{< ref "/installation/air-gapped" >}}). The commands below use the variables from [step 1]({{< ref "/installation/air-gapped#step-1-set-your-registry" >}}) of that guide.
+
+### Point the core Recipes at your registry
+
+Radius uses four core Recipes for containers, persistent volumes, routes, and secrets. Today, Radius can't read these from a registry that needs a password ([radius#14008](https://github.com/radius-project/radius/issues/14008)). Keep them in a repository that allows pulls without a password.
+
+Save this as `recipe-packs.bicep`:
+
+```bicep
+extension radius
+
+@description('Host of your registry.')
+param recipeRegistry string
+
+// Where you copied the core Recipes in the air-gapped install.
+var coreRecipes = '${recipeRegistry}/radius-project/kube-recipes'
+
+resource corePack 'Radius.Core/recipePacks@2025-08-01-preview' = {
+  name: 'kubernetes-core'
+  properties: {
+    recipes: {
+      'Radius.Compute/containers': {
+        kind: 'bicep'
+        source: '${coreRecipes}/containers:latest'
+      }
+      'Radius.Compute/persistentVolumes': {
+        kind: 'bicep'
+        source: '${coreRecipes}/persistentvolumes:latest'
+      }
+      'Radius.Compute/routes': {
+        kind: 'bicep'
+        source: '${coreRecipes}/routes:latest'
+        parameters: {
+          gatewayName: 'radius'
+          gatewayNamespace: 'radius-system'
+        }
+      }
+      'Radius.Security/secrets': {
+        kind: 'bicep'
+        source: '${coreRecipes}/secrets:latest'
+      }
+    }
+  }
+}
+
+resource myRecipes 'Radius.Core/recipePacks@2025-08-01-preview' = {
+  name: 'my-recipes'
+  properties: {
+    recipes: {
+      // One entry per Resource Type, for example:
+      'MyCompany.Data/redisCaches': {
+        kind: 'bicep'
+        source: '${recipeRegistry}/recipes/redis-cache:0.1.0'
+      }
+    }
+  }
+}
+```
+
+### Add your own Recipes
+
+Under `myRecipes`, add one entry for each of your Resource Types. Publish your Recipes to your registry, for example:
+
+```bash
+rad bicep publish --file redis-cache.bicep --target "br:$MIRROR/recipes/redis-cache:0.1.0"
+```
+
+The default Recipe Pack also has Recipes for Redis, MySQL, PostgreSQL, and RabbitMQ. Those Recipes pull their images from Docker Hub, and you can't change that. Use your own Recipes for those types instead.
+
+### Create the Recipe Packs
+
+```bash
+rad group create dev
+rad resource-type create --from-file types.yaml   # only if you have your own Resource Types
+rad deploy recipe-packs.bicep --group dev --parameters recipeRegistry="$MIRROR"
+```
+
+If your registry needs a password to pull your Recipes, the Environment needs that password. See [Create an Environment for a private registry]({{< ref "/management/environments#create-an-environment-for-a-private-registry" >}}).
+
 ## Next steps
 
 Now that Recipe Packs have been created, learn how to use existing modules as recipes.

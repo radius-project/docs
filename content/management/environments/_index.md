@@ -206,6 +206,108 @@ Reference the TerraformSettings resource ID from the Environment's `terraformSet
 
 For cloud-backed Terraform state, create new TerraformSettings with the backend configured initially and reference them from a new Environment before deploying applications. Backend selection is immutable, including the implicit Kubernetes default, and existing state cannot be migrated or adopted. Changing the settings reference of an Environment with deployments can orphan infrastructure and is not fully guarded by the control plane. See [How to configure Terraform state storage]({{< ref "/management/terraform-state" >}}) for prerequisites, S3/Azure examples, and lifecycle behavior.
 
+## Create an Environment for a private registry
+
+When your Recipes are in a registry that needs a username and password, the Environment needs `bicepSettings` with those credentials. The password is stored in a Radius secret. That secret must be in a different Environment from the one that uses it ([radius#14007](https://github.com/radius-project/radius/issues/14007)), so this example creates two Environments. If every Recipe fails after you add `bicepSettings`, check that the secret is in its own Environment.
+
+This example uses the Recipe Packs from [Use Recipes from your own registry]({{< ref "/management/recipe-packs#use-recipes-from-your-own-registry" >}}). Create those first. The commands below use the variables from [step 1]({{< ref "/installation/air-gapped#step-1-set-your-registry" >}}) of the air-gapped install.
+
+Save this as `env.bicep`:
+
+```bicep
+extension radius
+
+@description('Host of the registry that holds your own Recipes.')
+param recipeRegistry string
+
+@secure()
+param registryUsername string
+
+@secure()
+param registryPassword string
+
+resource corePack 'Radius.Core/recipePacks@2025-08-01-preview' existing = {
+  name: 'kubernetes-core'
+}
+
+resource myRecipes 'Radius.Core/recipePacks@2025-08-01-preview' existing = {
+  name: 'my-recipes'
+}
+
+// Holds the registry password. It must be in its own Environment.
+resource credentialsEnv 'Radius.Core/environments@2025-08-01-preview' = {
+  name: 'dev-credentials'
+  properties: {
+    recipePacks: [
+      corePack.id
+    ]
+    providers: {
+      kubernetes: {
+        namespace: 'dev-credentials'
+      }
+    }
+  }
+}
+
+resource registrySecret 'Radius.Security/secrets@2025-08-01-preview' = {
+  name: 'recipe-registry'
+  properties: {
+    environment: credentialsEnv.id
+    data: {
+      username: {
+        value: registryUsername
+      }
+      password: {
+        value: registryPassword
+      }
+    }
+  }
+}
+
+resource bicepSettings 'Radius.Core/bicepSettings@2025-08-01-preview' = {
+  name: 'bicep-settings'
+  properties: {
+    registryAuthentications: {
+      '${recipeRegistry}': {
+        authenticationMethod: 'BasicAuth'
+        basicAuthSecretId: registrySecret.id
+      }
+    }
+  }
+}
+
+resource dev 'Radius.Core/environments@2025-08-01-preview' = {
+  name: 'dev'
+  properties: {
+    bicepSettings: bicepSettings.id
+    recipePacks: [
+      corePack.id
+      myRecipes.id
+    ]
+    providers: {
+      kubernetes: {
+        namespace: 'dev'
+      }
+    }
+  }
+}
+```
+
+Create the namespaces with a pull secret, so pods there can pull from your registry. Then deploy the Environment:
+
+```bash
+for ns in dev dev-credentials; do
+  kubectl create namespace $ns
+  kubectl -n $ns create secret docker-registry registry-pull \
+    --docker-server="$MIRROR" --docker-username="$MIRROR_USER" --docker-password="$MIRROR_PASSWORD"
+  kubectl -n $ns patch serviceaccount default -p '{"imagePullSecrets":[{"name":"registry-pull"}]}'
+done
+rad deploy env.bicep --group dev \
+  --parameters recipeRegistry="$MIRROR" \
+  --parameters registryUsername="$MIRROR_USER" \
+  --parameters registryPassword="$MIRROR_PASSWORD"
+```
+
 ## Next steps
 
 Now that Environments are configured, learn how to control provisioning with Recipe Packs.
