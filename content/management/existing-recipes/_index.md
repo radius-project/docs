@@ -173,36 +173,11 @@ If your cluster can't reach the internet, Terraform needs your modules and the p
 
 1. Point the Environment at your mirror. Add this to your Environment's Bicep file, then add `terraformSettings: terraformSettings.id` to the Environment's `properties`:
 
-   ```bicep
-   @description('URL of your Terraform provider mirror, ending in /.')
-   param providerMirror string
-
-   resource terraformSettings 'Radius.Core/terraformSettings@2025-08-01-preview' = {
-     name: 'terraform-settings'
-     properties: {
-       terraformrc: {
-         providerInstallation: {
-           networkMirror: {
-             url: providerMirror
-             include: ['registry.terraform.io/*/*']
-           }
-           direct: {
-             exclude: ['registry.terraform.io/*/*']
-           }
-         }
-       }
-     }
-   }
-   ```
+   {{< rad file="snippets/terraform-mirror.bicep" embed=true marker="//SETTINGS" >}}
 
 1. In your Recipe Pack, use `kind: 'terraform'` and your module's location:
 
-   ```bicep
-   'MyCompany.Data/redisCaches': {
-     kind: 'terraform'
-     source: 'https://files.example.com/modules/redis-cache-0.1.0.zip'
-   }
-   ```
+   {{< rad file="snippets/terraform-mirror.bicep" embed=true marker="//RECIPE" >}}
 
 1. Deploy the Environment again, and add `--parameters providerMirror=<provider mirror URL>`.
 
