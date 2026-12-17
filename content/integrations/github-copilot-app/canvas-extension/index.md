@@ -156,12 +156,11 @@ An Environment defines where your Application runs and the infrastructure availa
 
 2. Enter a profile name, select **AWS** as the provider, and enter your AWS **Account ID** and **Region**.
 
-   <!-- Screenshot placeholder: create-aws-credential-profile.png, the Create Credential Profile form with Provider set to AWS, Account ID and Region filled in, and credentials verified. -->
    {{< image src="create-aws-credential-profile.png" alt="Create Credential Profile form for an AWS account and Region" width=800px >}}
    <br />
 
 3. Select **Verify Credentials**. If your AWS CLI isn't signed in, select **Sign in to AWS CLI**.
-4. After verification succeeds, select **Save & Continue**.
+4. After verification succeeds, select **Save & Continue**. If you opened the form from the **Credentials** tab instead, the button is **Save Credential Profile**.
 5. Enter a name for the Environment and select your GitHub account under **Connect GitHub to a cloud**.
 6. Under **Deploy identity**, keep the suggested **IAM role** name. Radius creates this deploy role for GitHub Actions to use when it deploys your Application.
 
@@ -173,7 +172,6 @@ An Environment defines where your Application runs and the infrastructure availa
 
    Radius fills in the cluster's **VPC** and selects its private **Subnets**. Databases and other AWS services that your Application uses are created in these subnets. Keep at least two Availability Zones selected, with one subnet per zone.
 
-   <!-- Screenshot placeholder: connect-github-to-aws.png, the Create Environment form for an AWS credential profile, showing the IAM role and the Infrastructure section with an EKS cluster, VPC, and two private subnets in separate Availability Zones. -->
    {{< image src="connect-github-to-aws.png" alt="Create Environment form with an IAM role, an EKS cluster, and private subnets in two Availability Zones" width=800px >}}
    <br />
 
@@ -210,7 +208,6 @@ When the Environment configuration is complete, Radius Canvas displays **Plan de
 
 Before you deploy, check the [`aws-eks` Recipe Pack README](https://github.com/radius-project/resource-types-contrib/blob/main/recipe-packs/aws-eks/README.md) for changes your Application might need, such as TLS settings.
 
-<!-- Screenshot placeholder: aws-planned-application-graph.png, the Planned view for an AWS Environment with an application node labeled Amazon EKS and a MySQL node labeled Amazon RDS for MySQL. -->
 {{< image src="aws-planned-application-graph.png" alt="Planned view for an AWS Environment showing Amazon EKS and Amazon RDS for MySQL" width=800px >}}
 <br />
 
