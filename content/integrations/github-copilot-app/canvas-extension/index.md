@@ -160,7 +160,7 @@ An Environment defines where your Application runs and the infrastructure availa
    <br />
 
 3. Select **Verify Credentials**. If your AWS CLI isn't signed in, select **Sign in to AWS CLI**.
-4. After verification succeeds, select **Save & Continue**. If you opened the form from the **Credentials** tab instead, the button is **Save Credential Profile**.
+4. After verification succeeds, select **Save & Continue**.
 5. Enter a name for the Environment and select your GitHub account under **Connect GitHub to a cloud**.
 6. Under **Deploy identity**, keep the suggested **IAM role** name. Radius creates this deploy role for GitHub Actions to use when it deploys your Application.
 
@@ -177,7 +177,6 @@ An Environment defines where your Application runs and the infrastructure availa
 
 8. Select **Create Environment**. You can follow the status of the Environment configuration.
 
-   <!-- Screenshot placeholder: aws-environment-creation-progress.png, Environment creation progress for AWS showing the deploy identity checks, configuration, and credential verification. -->
    {{< image src="aws-environment-creation-progress.png" alt="AWS Environment creation progress showing deploy identity authorization, configuration, and credential verification" width=800px >}}
    <br />
 
@@ -243,7 +242,6 @@ When the deployment completes, return to the **Application graph** and open the 
 
 Select a deployed resource, and then select **View in AWS console** to open that service in the AWS console.
 
-<!-- Screenshot placeholder: aws-deployed-application-graph.png, the Deployed view for an AWS Environment with the details panel open and the View in AWS console link. -->
 {{< image src="aws-deployed-application-graph.png" alt="Deployed view for an AWS Environment with a View in AWS console link" width=800px >}}
 <br />
 
