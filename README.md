@@ -18,6 +18,8 @@ The [rad CLI](https://github.com/radius-project/radius/tree/main/cmd/rad) refere
 
 Visit the [docs contribution guide](https://docs.radapp.io/edge/contributing/contributing-docs/) to learn how to contribute to the docs.
 
+To claim an unassigned docs issue, comment `/assign`. The [Radius bot workflow](.github/workflows/radius-bot.yaml) assigns it to you and leaves existing assignees unchanged.
+
 ### Build or serve locally
 
 The repository root is the Hugo project. Use the Node.js version in [`.node-version`](.node-version) and Go as specified in [`go.mod`](go.mod). From the root:
@@ -51,13 +53,13 @@ bash .github/scripts/release-docs_test.sh
 
 These tests require GNU `sed` and `base64`, matching the release runner.
 
-Bicep validation uses v0.46.1, with `experimentalFeaturesEnabled.ociEnabled` enabled in the effective configuration. Both production packages have public development `edge` tags. Point `BICEP_PATH` at a directory containing that `bicep` binary and run:
+Bicep validation uses v0.46.1, with `experimentalFeaturesEnabled.ociEnabled` enabled in the effective configuration. The public Radius and AWS extension packages use the `0.63` channel for Radius 0.63 and `edge` for development. Point `BICEP_PATH` at a directory containing that `bicep` binary and run:
 
 ```sh
 BICEP_PATH=/path/to/bicep-directory python3 .github/scripts/validate_bicep.py
 ```
 
-This command restores extensions and compiles the examples; it does not deploy them. An unavailable public tag blocks this check. Public development artifacts do not establish stable or release-candidate availability. Radius v0.61.1 supplies a compatible compiler, but does not establish a minimum release for GHCR defaults. Before the documentation cutover, identify the release containing those defaults and verify its generated configurations and corresponding published artifacts with the released CLI. A standalone compiler check does not replace that verification.
+This command restores extensions and compiles the examples; it does not deploy them. Check the tags for the version you are documenting rather than substituting `edge` for an unavailable release tag.
 
 ## ☁ Hosting
 

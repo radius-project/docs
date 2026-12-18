@@ -28,7 +28,7 @@ With the Environment configured, [deploy the application to it]({{< ref "/manage
 ## Supported cloud providers and identities
 
 | Provider | Identity | Description |
-|----------|----------|-------------|
+| ---------- | ---------- | ------------- |
 | AWS | [IAM access key]({{< ref "/aws-and-azure/cloud-providers/aws-access-key" >}}) | Deploy and connect to AWS resources using an IAM access key |
 | | [IAM Roles for Service Accounts (IRSA)]({{< ref "/aws-and-azure/cloud-providers/aws-irsa" >}}) | Deploy and connect to AWS resources using AWS IRSA |
 | Azure | [Service principal]({{< ref "/aws-and-azure/cloud-providers/azure-service-principal" >}}) | Deploy and connect to Azure resources using a service principal |
@@ -43,6 +43,81 @@ Some resource types need one more permission, because Radius reads extra values 
 | Resource type                                         | Extra permission            | Why                                                                                                                                       |
 |-------------------------------------------------------|-----------------------------|-------------------------------------------------------------------------------------------------------------------------------------------|
 | `AWS::MSK::Cluster` and `AWS::MSK::ServerlessCluster` | `kafka:GetBootstrapBrokers` | Radius reads the cluster's broker addresses, so a recipe can output them. Without this permission, deploying or reading the cluster fails |
+
+## Persistent storage on Amazon EKS
+
+These steps prepare a workload cluster for the [default Kubernetes Recipe Pack's persistent-volume recipes]({{< ref "/management/recipe-packs#using-community-recipe-packs" >}}). They are not required to install the Radius control plane.
+
+On standard EKS clusters with EC2 worker nodes, Amazon EBS storage needs the EBS CSI driver, its IAM permissions, and a suitable StorageClass. A default StorageClass alone is not sufficient. Without these prerequisites, a PersistentVolumeClaim (PVC) can stay `Pending` and prevent its consuming Pod from being scheduled.
+
+The following example uses [EKS Pod Identity for add-on permissions](https://docs.aws.amazon.com/eks/latest/eksctl/pod-identity-associations.html#pod-id-support). Use current versions of the AWS CLI and `eksctl`, credentials that can manage EKS add-ons and their IAM roles, and `kubectl` access to the target cluster. Review the [AWS EBS CSI guide](https://docs.aws.amazon.com/eks/latest/userguide/ebs-csi.html) for supported versions and permissions. EBS volumes cannot be mounted by Fargate Pods.
+
+**EKS Auto Mode:** Do not use this setup unchanged. Auto Mode manages its own storage controller and uses the `ebs.csi.eks.amazonaws.com` provisioner, not `ebs.csi.aws.com`. Follow the [Auto Mode storage guide](https://docs.aws.amazon.com/eks/latest/userguide/create-storage-class.html) instead.
+
+1. Set the cluster name, region, and AWS profile. The commands below use Bash.
+
+   ```bash
+   CLUSTER_NAME="my-cluster"
+   AWS_REGION="us-west-2"
+   AWS_PROFILE="my-profile"
+
+   aws eks update-kubeconfig --name "$CLUSTER_NAME" \
+     --region "$AWS_REGION" --profile "$AWS_PROFILE"
+   kubectl get storageclass
+   ```
+
+1. Install the Pod Identity agent, then the EBS CSI add-on with its recommended IAM policy and Pod Identity association. These commands create add-ons and IAM resources. If either add-on is already installed, review its configuration and use the AWS guide to update it instead.
+
+   ```bash
+   eksctl create addon --name eks-pod-identity-agent \
+     --cluster "$CLUSTER_NAME" --region "$AWS_REGION" \
+     --profile "$AWS_PROFILE" --wait
+
+   eksctl create addon --name aws-ebs-csi-driver \
+     --cluster "$CLUSTER_NAME" --region "$AWS_REGION" \
+     --profile "$AWS_PROFILE" \
+     --auto-apply-pod-identity-associations --wait
+   ```
+
+   The driver's IAM role is separate from the cloud credentials registered with Radius. Custom KMS keys need additional permissions; see the AWS guide.
+
+1. Reuse a suitable existing StorageClass, or save this example as `gp3-storageclass.yaml` and run `kubectl apply -f gp3-storageclass.yaml`:
+
+   ```yaml
+   apiVersion: storage.k8s.io/v1
+   kind: StorageClass
+   metadata:
+     name: gp3
+   provisioner: ebs.csi.aws.com
+   parameters:
+     type: gp3
+     encrypted: "true"
+   volumeBindingMode: WaitForFirstConsumer
+   reclaimPolicy: Delete
+   allowVolumeExpansion: true
+   ```
+
+   `WaitForFirstConsumer` delays volume creation until Kubernetes can place a consuming Pod in a suitable availability zone. `Delete` removes the backing EBS volume when its claim is deleted. Choose a retention policy that meets your data requirements.
+
+1. Pass `gp3` through the persistent-volume recipe's `storageClass` parameter if supported. Otherwise, a cluster administrator can make it the default:
+
+   ```bash
+   kubectl annotate storageclass gp3 \
+     storageclass.kubernetes.io/is-default-class=true --overwrite
+   kubectl get storageclass
+   ```
+
+   Check for an existing default before this change. Prefer an explicit recipe parameter on shared clusters. If you change the default, remove the default annotation from the previous class so that only one class is marked as default. The default affects other workloads that do not select a class.
+
+1. Deploy an application that mounts a persistent volume. Check the claim and its consuming Pod in the application's namespace:
+
+   ```bash
+   kubectl get pvc,pods -n my-namespace
+   kubectl describe pvc my-claim -n my-namespace
+   kubectl describe pod my-pod -n my-namespace
+   ```
+
+   Replace the namespace, claim, and Pod names with your application's values. With `WaitForFirstConsumer`, a claim can remain `Pending` until a consuming Pod exists. After scheduling and provisioning, expect the PVC to be `Bound` and the Pod to be `Ready`. Check events for a missing class, driver errors, or IAM `UnauthorizedOperation` errors if provisioning fails. Confirm that the application can write and read a file, then replace the Pod without deleting its PVC and confirm that it can read the saved file.
 
 ## Resource support and portability
 

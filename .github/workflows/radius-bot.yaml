@@ -1,0 +1,39 @@
+# yaml-language-server: $schema=https://www.schemastore.org/github-workflow.json
+---
+name: radius-bot
+
+on:
+  issue_comment:
+    types: [created]
+
+permissions: {}
+
+jobs:
+  radius-bot:
+    if: >-
+      github.repository == 'radius-project/docs' &&
+      github.event.comment.user.type == 'User' &&
+      startsWith(github.event.comment.body, '/')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    concurrency:
+      group: radius-bot-${{ github.repository }}-${{ github.event.issue.number }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Check out the bot script
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          sparse-checkout: .github/scripts/radius-bot.js
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Handle bot command
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const handleCommand = require('./.github/scripts/radius-bot.js');
+            await handleCommand({ github, context });

@@ -13,9 +13,9 @@
   "license": "Apache-2.0",
   "homepage": "https://docs.radapp.io",
   "devDependencies": {
-    "hugo-extended": "0.171.0",
+    "hugo-extended": "0.171.2",
     "rimraf": "^6.1.4",
-    "sass-embedded": "1.108.2"
+    "sass-embedded": "1.109.0"
   },
   "overrides": {
     "hugo-extended": {
