@@ -37,6 +37,7 @@ Before deploying an Application with Flux, verify that:
 - The target [Radius Resource Group]({{< ref "/management/groups" >}}) exists.
 - An existing Bicep file defines the Radius Application and resources to deploy.
 - A remote Git repository, such as GitHub or GitLab, is available to store the deployment files.
+- When [internal component authorization]({{< ref "/management/internal-authorization#gitops-deployments" >}}) runs in `DryRun` or `Enforce` mode, the `GitRepository` source is registered in `global.rbac.gitopsSources` and each target namespace is authorized in `global.rbac.namespaceMappings` (`spec.include` and escaped or interpolated Bicep paths are rejected, and removed templates are not auto-pruned).
 
 ### Allow Radius to download Flux artifacts
 

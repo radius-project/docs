@@ -14,6 +14,10 @@ The reference, not the value, is stored in the generated `DeploymentTemplate`. T
 The `@secure()` decorator alone doesn't keep a value out of Git or the `DeploymentTemplate`. A literal value assigned in a parameter file is stored in both. Use a Secret reference for every sensitive value.
 {{% /alert %}}
 
+{{% alert title="Not supported in Enforce mode" color="info" %}}
+When [internal component authorization]({{< ref "/management/internal-authorization#gitops-deployments" >}}) runs in `Enforce` mode, `DeploymentTemplate` `spec.parameterReferences` (Secret-backed parameters) are refused.
+{{% /alert %}}
+
 ## Procedure summary
 
 1. A platform operator [sets up Secret access](#set-up-secret-access) and provisions the Secret in the deployment namespace.

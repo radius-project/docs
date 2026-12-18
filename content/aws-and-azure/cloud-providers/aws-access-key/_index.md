@@ -52,7 +52,7 @@ Create the AWS credential in the Radius control plane with [`rad credential regi
 rad credential register aws access-key --access-key-id myAccessKeyId --secret-access-key mySecretAccessKey
 ```
 
-Radius will use the provided access key for all interactions with AWS.
+Radius will use the provided access key for all interactions with AWS. When [internal component authorization]({{< ref "/management/internal-authorization#cloud-credentials-recipes-databases-and-remote-target-clusters" >}}) runs in `Enforce` mode, UCP brokers short-lived session credentials through STS `GetFederationToken`; configure [AWS IRSA]({{< ref "/aws-and-azure/cloud-providers/aws-irsa" >}}) on `ucp` instead when your recipes require `iam:*` actions or `sts:AssumeRole`.
 
 ## Step 3: Update existing Environments
 

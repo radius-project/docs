@@ -43,6 +43,10 @@ A Kubernetes namespace can be assigned to only one Environment in a Radius insta
 
 ## Create an Environment
 
+{{% alert title="Enforce mode prerequisites" color="info" %}}
+When [internal component authorization]({{< ref "/management/internal-authorization#namespaces-and-rolebindings" >}}) runs in `Enforce` mode, `rad environment create` and `Radius.Core/environments` do not create the Kubernetes `Namespace` or `RoleBinding`. Create the target namespace (never `radius-system` or `kube-*`) and bind `ClusterRole/radius-template` to `ServiceAccount/radius-template-<hash>` in `radius-deployers` beforehand, or Radius rejects the Environment with HTTP 400.
+{{% /alert %}}
+
 Create the Resource Group first if it does not exist:
 
 ```bash
@@ -193,7 +197,7 @@ See the [`Radius.Core/environments` reference]({{< ref "/reference/resources/rad
 
 Use `Radius.Core/terraformSettings` and `Radius.Core/bicepSettings` resources to configure the infrastructure engines that run recipes. These resources are separate from an Environment, so you can define the settings once and reference them from each Environment that needs the same configuration.
 
-Use **BicepSettings** when Bicep recipes pull templates from a private OCI registry. The settings map registry hostnames to authentication configuration. Reference the BicepSettings resource ID from the Environment's `bicepSettings` property, and Radius applies the authentication whenever a Bicep recipe pulls from a matching registry. See the [`Radius.Core/bicepSettings` reference]({{< ref "/reference/resources/radius.core/2025-08-01-preview/bicepsettings" >}}) for an example that configures private registry authentication and attaches it to an Environment.
+Use **BicepSettings** when Bicep recipes pull templates from a private OCI registry. The settings map registry hostnames to authentication configuration. Reference the BicepSettings resource ID from the Environment's `bicepSettings` property, and Radius applies the authentication whenever a Bicep recipe pulls from a matching registry. When [internal component authorization]({{< ref "/management/internal-authorization#cloud-credentials-recipes-databases-and-remote-target-clusters" >}}) runs in `Enforce` mode, private Bicep registries must authenticate with `BasicAuth` rather than workload identity or IRSA, and the `azurerm` Terraform provider fails closed because UCP's credential broker issues ARM tokens only. See the [`Radius.Core/bicepSettings` reference]({{< ref "/reference/resources/radius.core/2025-08-01-preview/bicepsettings" >}}) for an example that configures private registry authentication and attaches it to an Environment.
 
 Use **TerraformSettings** to configure the Terraform CLI that runs Terraform recipes. Common use cases include:
 
