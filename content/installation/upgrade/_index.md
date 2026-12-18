@@ -126,4 +126,4 @@ If the Radius CLI rollback fails, you can roll back using Helm directly:
 helm rollback radius 2 -n radius-system
 ```
 
-When [internal component authorization]({{< ref "/management/internal-authorization" >}}) is in `DryRun` or `Enforce` mode, `rad rollback kubernetes` rejects target revisions that lack `radius.io/internal-auth-protocol: "1"`, and it cannot re-enable `DryRun` or `Enforce` after switching to `Off`.
+When [internal component authorization]({{< ref "/management/internal-authorization" >}}) is active (`DryRun` or `Enforce`), do not bypass `rad rollback kubernetes` with plain `helm rollback`: `rad rollback kubernetes` enforces protocol v1 compatibility (rejecting target revisions that lack `radius.io/internal-auth-protocol: "1"`), certificate transition safety, and mode transition rules (for example, it blocks rolling back from `Off` to re-enable `DryRun` or `Enforce`).

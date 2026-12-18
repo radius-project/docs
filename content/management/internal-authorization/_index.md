@@ -177,8 +177,8 @@ In both `DryRun` and `Enforce`:
 
 GitOps reconciliation via `DeploymentTemplate` and [Flux]({{< ref "/integrations/gitops/flux" >}}) is **deny-by-default** in `Enforce` (and logs would-deny previews in `DryRun`):
 
-- **Authorize `DeploymentTemplate` namespaces:** Configure `global.rbac.namespaceMappings.<namespace>` with a positive integer `revision`, allowed `resourceGroups`, and exact `environments` resource IDs. Increment `revision` on every edit. To withdraw authority from a namespace, keep the namespace key with empty lists and a higher `revision` rather than deleting the key.
-- **Authorize Flux `GitRepository` sources:** Register each repository in `global.rbac.gitopsSources` with its `namespace`, `name`, exact `url` (including any `.git` suffix), `revision`, and allowed `destinations`. Radius rejects `spec.include` and escaped or interpolated Bicep paths, and never auto-prunes removed templates.
+- **Authorize `DeploymentTemplate` namespaces:** Configure `global.rbac.namespaceMappings.<namespace>` with a positive integer `revision`, canonical `resourceGroups` resource IDs (such as `/planes/radius/local/resourceGroups/default`), and exact `environments` resource IDs. Increment `revision` on every edit. To withdraw authority from a namespace, keep the namespace key with empty lists and a higher `revision` rather than deleting the key.
+- **Authorize Flux `GitRepository` sources:** Register each repository in `global.rbac.gitopsSources` with its `namespace`, `name`, exact `url` (including any `.git` suffix), `revision`, and allowed `destinations` (target Kubernetes namespace names). Radius rejects `spec.include` and escaped or interpolated Bicep paths, and never auto-prunes removed templates.
 - **Secret-backed parameters and deletion:** `DeploymentTemplate` `spec.parameterReferences` ([Secret-backed parameters]({{< ref "/integrations/gitops/secret-parameters" >}})) are refused in `Enforce`. Deleting a `DeploymentTemplate` deletes its recorded Radius-plane outputs through UCP.
 
 Example Helm values for authorizing a Flux repository and `app` deployment namespace:
@@ -186,11 +186,12 @@ Example Helm values for authorizing a Flux repository and `app` deployment names
 ```yaml
 global:
   rbac:
+    enabled: true
     namespaceMappings:
       app:
         revision: 1
         resourceGroups:
-          - default
+          - /planes/radius/local/resourceGroups/default
         environments:
           - /planes/radius/local/resourceGroups/default/providers/Radius.Core/environments/dev
     gitopsSources:
@@ -199,8 +200,7 @@ global:
         url: https://github.com/my-org/my-app.git
         revision: 1
         destinations:
-          - namespace: app
-            resourceGroup: default
+          - app
 ```
 
 ### Custom Resource Types
