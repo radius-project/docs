@@ -47,7 +47,7 @@ Choose your cloud to see its prerequisites:
   - [Access entries turned on](https://docs.aws.amazon.com/eks/latest/userguide/grant-k8s-access.html), so Radius can give the deploy role access to the cluster.
   - The [EKS Pod Identity Agent](https://docs.aws.amazon.com/eks/latest/userguide/pod-id-agent-setup.html) add-on, so your containers get AWS permissions. EKS Auto Mode clusters already include it.
   - Subnets in at least two Availability Zones, one subnet per zone.
-  - If your Application uses persistent volumes, the [Amazon EBS CSI driver](https://docs.aws.amazon.com/eks/latest/userguide/ebs-csi.html) add-on and a default StorageClass. Clusters created with `eksctl` or the basic EKS console setup don't include them, unlike AKS.
+  - If your Application uses persistent volumes, storage set up as described in [Persistent storage on Amazon EKS]({{< ref "aws-and-azure#persistent-storage-on-amazon-eks" >}}). Clusters created with `eksctl` or the basic EKS console setup don't include it, unlike AKS.
 - The [AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) version 2.15.3 or later, signed in to the AWS account, for example with `aws sso login`. If you use static credentials, run `aws configure` instead.
 - Permission for your AWS CLI sign-in to:
   - List and read EKS clusters and their add-ons, VPCs, subnets, route tables, and Availability Zones.
