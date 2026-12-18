@@ -46,3 +46,6 @@ resource myRecipes 'Radius.Core/recipePacks@2025-08-01-preview' = {
     }
   }
 }
+
+output corePackId string = corePack.id
+output myRecipesId string = myRecipes.id

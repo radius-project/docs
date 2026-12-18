@@ -9,12 +9,12 @@ param registryUsername string
 @secure()
 param registryPassword string
 
-resource corePack 'Radius.Core/recipePacks@2025-08-01-preview' existing = {
-  name: 'kubernetes-core'
-}
-
-resource myRecipes 'Radius.Core/recipePacks@2025-08-01-preview' existing = {
-  name: 'my-recipes'
+// Creates the Recipe Packs from recipe-packs.bicep in the same folder.
+module packs 'recipe-packs.bicep' = {
+  name: 'recipe-packs'
+  params: {
+    recipeRegistry: recipeRegistry
+  }
 }
 
 // Holds the registry password. It must be in its own Environment.
@@ -22,7 +22,7 @@ resource credentialsEnv 'Radius.Core/environments@2025-08-01-preview' = {
   name: 'dev-credentials'
   properties: {
     recipePacks: [
-      corePack.id
+      packs.outputs.corePackId
     ]
     providers: {
       kubernetes: {
@@ -64,8 +64,8 @@ resource dev 'Radius.Core/environments@2025-08-01-preview' = {
   properties: {
     bicepSettings: bicepSettings.id
     recipePacks: [
-      corePack.id
-      myRecipes.id
+      packs.outputs.corePackId
+      packs.outputs.myRecipesId
     ]
     providers: {
       kubernetes: {

@@ -210,13 +210,13 @@ For cloud-backed Terraform state, create new TerraformSettings with the backend 
 
 When your Recipes are in a registry that needs a username and password, the Environment needs `bicepSettings` with those credentials. The password is stored in a Radius secret. That secret must be in a different Environment from the one that uses it ([radius#14007](https://github.com/radius-project/radius/issues/14007)), so this example creates two Environments. If every Recipe fails after you add `bicepSettings`, check that the secret is in its own Environment.
 
-This example uses the Recipe Packs from [Use Recipes from your own registry]({{< ref "/management/recipe-packs#use-recipes-from-your-own-registry" >}}). Create those first. The commands below use the variables from [step 1]({{< ref "/installation/air-gapped#step-1-set-your-registry" >}}) of the air-gapped install.
+This example uses the Recipe Packs from [Use Recipes from your own registry]({{< ref "/management/recipe-packs#use-recipes-from-your-own-registry" >}}). `env.bicep` loads `recipe-packs.bicep` and creates them too, so save both files in the same folder. The commands below use the variables from [step 1]({{< ref "/installation/air-gapped#step-1-set-your-registry" >}}) of the air-gapped install.
 
 Save this as `env.bicep`:
 
 {{< rad file="snippets/env.bicep" embed=true >}}
 
-Create the namespaces with a pull secret, so pods there can pull from your registry. Then deploy the Environment:
+Create the namespaces with a pull secret, so pods there can pull from your registry. Then deploy the Recipe Packs and the Environment:
 
 ```bash
 for ns in dev dev-credentials; do

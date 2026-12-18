@@ -135,13 +135,14 @@ The default Recipe Pack also has Recipes for Redis, MySQL, PostgreSQL, and Rabbi
 
 ### Create the Recipe Packs
 
+Today, `rad deploy` can't create Recipe Packs on their own before an Environment exists ([radius#11006](https://github.com/radius-project/radius/issues/11006)). So the Environment file loads `recipe-packs.bicep` and creates both together. First, create the resource group and your Resource Types:
+
 ```bash
 rad group create dev
 rad resource-type create --from-file types.yaml   # only if you have your own Resource Types
-rad deploy recipe-packs.bicep --group dev --parameters recipeRegistry="$MIRROR"
 ```
 
-If your registry needs a password to pull your Recipes, the Environment needs that password. See [Create an Environment for a private registry]({{< ref "/management/environments#create-an-environment-for-a-private-registry" >}}).
+Then create the Environment, as in [Create an Environment for a private registry]({{< ref "/management/environments#create-an-environment-for-a-private-registry" >}}).
 
 ## Next steps
 
