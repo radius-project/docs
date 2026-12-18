@@ -207,7 +207,7 @@ When the Environment configuration is complete, Radius Canvas displays **Plan de
 
 Before you deploy, check the [`aws-eks` Recipe Pack README](https://github.com/radius-project/resource-types-contrib/blob/main/recipe-packs/aws-eks/README.md) for changes your Application might need, such as TLS settings.
 
-{{< image src="aws-planned-application-graph.png" alt="Planned view for an AWS Environment showing Amazon EKS and Amazon RDS for MySQL" width=800px >}}
+{{< image src="aws-planned-application-graph.png" alt="Planned view for an AWS Environment showing Amazon EKS, Amazon RDS for PostgreSQL, and Amazon ElastiCache" width=800px >}}
 <br />
 
 {{% /codetab %}}
@@ -242,7 +242,7 @@ When the deployment completes, return to the **Application graph** and open the 
 
 Select a deployed resource, and then select **View in AWS console** to open that service in the AWS console.
 
-{{< image src="aws-deployed-application-graph.png" alt="Deployed view for an AWS Environment with a View in AWS console link" width=800px >}}
+{{< image src="aws-deployed-application-graph.png" alt="Deployed view for an AWS Environment showing Amazon EKS, Amazon RDS, and Amazon ElastiCache resources" width=800px >}}
 <br />
 
 {{% /codetab %}}
