@@ -192,6 +192,8 @@ curl -LO https://releases.hashicorp.com/terraform/<version>/terraform_<version>_
 
 Use `linux_arm64` if your nodes are arm64. Put the file on an internal web server the cluster can reach. The cluster downloads it without your private CA, so serve it over plain HTTP, or over HTTPS with a certificate the cluster already trusts.
 
+Terraform Recipes also need your modules and providers. Set those up after the install, as in [Use Terraform modules without internet access]({{< ref "/management/existing-recipes#use-terraform-modules-without-internet-access" >}}).
+
 ### Run the install
 
 Install Radius from the charts you downloaded:
@@ -327,3 +329,4 @@ Radius is now installed. To use it without internet access:
 1. [Point Recipe Packs at your registry]({{< ref "/management/recipe-packs#use-recipes-from-your-own-registry" >}}), including the core Recipes.
 1. [Create an Environment for a private registry]({{< ref "/management/environments#create-an-environment-for-a-private-registry" >}}).
 1. [Use images from a private registry]({{< ref "/applications/deploy#use-images-from-a-private-registry" >}}) when you deploy apps.
+1. If you use Terraform Recipes, [use Terraform modules without internet access]({{< ref "/management/existing-recipes#use-terraform-modules-without-internet-access" >}}).
