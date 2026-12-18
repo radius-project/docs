@@ -13,7 +13,7 @@ aliases:
   - /guides/installation/providers/overview/
 ---
 
-Radius supports deploying application resources to Amazon Web Services (AWS) and Microsoft Azure. The default Recipe Pack deploys resources to Kubernetes, and containers can instead [run on a cloud container platform](#run-containers-on-a-cloud-container-platform) such as Azure Container Instances. To use AWS or Azure cloud services, configure credentials, a target Environment, and recipes for those services.
+Radius supports deploying application resources to Amazon Web Services (AWS) and Microsoft Azure. The default Recipe Pack deploys resources to Kubernetes, but you can also [run containers on a cloud container platform](#run-containers-on-a-cloud-container-platform) such as Azure Container Instances. To use AWS or Azure cloud services, configure credentials, a target Environment, and recipes for those services.
 
 The Radius control plane runs on a [supported Kubernetes cluster]({{< ref "/installation#supported-kubernetes-clusters" >}}), including Amazon EKS and Azure Kubernetes Service (AKS). Installing Radius on EKS or AKS does not, by itself, configure recipes to provision cloud services.
 
