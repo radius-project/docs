@@ -21,19 +21,15 @@ Radius integrates with [Dapr](https://dapr.io/) by configuring Dapr sidecars on 
 
 See the [Dapr documentation](https://docs.dapr.io/) for how to install Dapr and use its APIs, SDKs, and building blocks.
 
-{{% alert title="Preview" color="info" %}}
-`Radius.Dapr` is in preview. Radius does not register these Resource Types or include their recipes in the default Recipe Pack yet. A platform engineer must set up both before you can deploy the examples.
-{{% /alert %}}
-
 ## Prerequisites
 
 - Install [Radius]({{< ref "/installation" >}}) on your Kubernetes cluster and configure your development workstation.
 - [Install the Dapr control plane](https://docs.dapr.io/operations/hosting/kubernetes/kubernetes-deploy/) on the same cluster. The recipes do not install Dapr.
-- Have a platform engineer [register the Resource Types and assign a Recipe Pack](#choose-recipes). Configure the `dapr` extension in `bicepconfig.json` before you use the examples.
+- Radius does not register the `Radius.Dapr` Resource Types or include their recipes in the default Recipe Pack. Have a platform engineer [register the types and assign a Recipe Pack](#choose-recipes). Configure the `dapr` extension in `bicepconfig.json` before you use the examples.
 
 ## Dapr Resource Types
 
-Each `Radius.Dapr` resource uses a recipe to deploy a Dapr component. The platform engineer selects the recipe and its defaults. See the linked definitions for the preview schemas.
+Each `Radius.Dapr` resource uses a recipe to deploy a Dapr component. The platform engineer selects the recipe and its defaults. See the linked definitions for the schemas.
 
 | Dapr building block | Resource Type |
 | --- | --- |
@@ -42,10 +38,10 @@ Each `Radius.Dapr` resource uses a recipe to deploy a Dapr component. The platfo
 | Secrets | [`Radius.Dapr/secretStores`](https://github.com/radius-project/resource-types-contrib/blob/main/Dapr/secretStores/secretStores.yaml) |
 | Configuration | [`Radius.Dapr/configurationStores`](https://github.com/radius-project/resource-types-contrib/blob/main/Dapr/configurationStores/configurationStores.yaml) |
 
-The preview does not cover Dapr bindings, actors, or workflows.
+The `Radius.Dapr` Resource Types do not cover Dapr bindings, actors, or workflows.
 
 {{% alert title="Existing Applications" color="info" %}}
-`Applications.Dapr` remains supported while `Radius.Dapr` is in preview. Changing a Resource Type creates a separate Radius resource. The default recipe can also create a new backing store. Before switching an existing Application, plan how to retain or move its data, and test the new component before you retire the old one. See the [contributed type guides](https://github.com/radius-project/resource-types-contrib/tree/main/Dapr) for property mappings.
+Moving from `Applications.Dapr` to `Radius.Dapr` creates a separate Radius resource. The default recipe can also create a new backing store. Before switching an existing Application, plan how to retain or move its data, and test the new component before you retire the old one. See the [contributed type guides](https://github.com/radius-project/resource-types-contrib/tree/main/Dapr) for property mappings.
 {{% /alert %}}
 
 ## Configure a sidecar and building block
@@ -116,7 +112,7 @@ The `daprSidecar` extension on `Radius.Compute/containers` configures Dapr for t
 
 The `Radius.Dapr/stateStores` resource represents a Dapr state store component. The recipe that the Environment selects for this Resource Type creates the component. If you do not set `componentType`, the Kubernetes recipe also deploys a single-replica Redis instance for development and test.
 
-With the contributed Kubernetes recipe, set `componentType`, `version`, and `metadata` to use an existing backing service. See [Dapr Resource Types](#dapr-resource-types) for the preview schemas.
+With the contributed Kubernetes recipe, set `componentType`, `version`, and `metadata` to use an existing backing service. See [Dapr Resource Types](#dapr-resource-types) for the schemas.
 
 ### Use the component name
 
@@ -175,7 +171,7 @@ The referenced secret must exist in the selected Dapr secret store. With `secret
 
 ## Choose recipes
 
-For the preview, a platform engineer must register the types and configure the recipes separately:
+A platform engineer must register the types and configure the recipes separately:
 
 1. Download the YAML definitions for the types you need from [Dapr Resource Types](#dapr-resource-types). [Register each definition]({{< ref "/extensibility/resource-types" >}}) with `rad resource-type create --from-file <definition.yaml>`. Registering the types makes them available to the Radius control plane.
 1. [Distribute a Bicep extension for those definitions]({{< ref "/installation/dev-workstation#distribute-bicep-extensions-to-developers" >}}). Add it to the `extensions` map in `bicepconfig.json` under the name `dapr`, as used in the example. Include the state store and secret store definitions to use both examples.
@@ -183,7 +179,7 @@ For the preview, a platform engineer must register the types and configure the r
 
 | Target | IaC language | Status |
 | --- | --- | --- |
-| Kubernetes, including EKS and AKS | Bicep, Terraform | Alpha: in-cluster components and backing services, or components that connect to existing services |
+| Kubernetes, including EKS and AKS | Bicep, Terraform | Available for in-cluster components and backing services, or components that connect to existing services |
 | Amazon EKS with cloud-managed backing services | TBD | Planned |
 | Azure AKS with cloud-managed backing services | TBD | Planned |
 | Azure Container Apps | TBD | Planned |
