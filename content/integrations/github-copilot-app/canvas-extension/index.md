@@ -118,7 +118,7 @@ When the Environment configuration is complete, Radius Canvas displays **Plan de
 
 1. Confirm that the correct Application, branch, and Environment are selected.
 
-   {{< image src="planned-application-graph.png" alt="Radius Canvas Planned view showing Application workloads and supporting infrastructure" width=800px >}}
+   {{< image src="planned-application-graph.png" alt="Planned view for an Azure Environment showing Azure Kubernetes Service, Azure Database for PostgreSQL, and Azure Cache for Redis Enterprise" width=800px >}}
    <br />
 
 2. Review the planned Application and supporting infrastructure.
