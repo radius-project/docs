@@ -24,7 +24,7 @@ Radius normally downloads these from the internet:
 | Radius Bicep extension | `ghcr.io` or `biceptypes.azurecr.io`    | Save it as a local file                       |
 | Terraform              | `releases.hashicorp.com`                | Host it on an internal web server             |
 
-Your apps, your Recipes, and the images they use also need to come from your registry. This guide covers installing Radius.
+Your apps, your Recipes, and the images they use also need to come from your registry. This guide covers installing Radius. To set up workstations, Recipes, Environments, and apps after that, see [Next steps](#next-steps).
 
 ## Before you begin
 
@@ -318,3 +318,9 @@ To see why a pod can't start:
 kubectl get pods -n radius-system
 kubectl -n radius-system get events --field-selector reason=Failed
 ```
+
+## Next steps
+
+Radius is now installed. To use it without internet access:
+
+1. [Set up developer workstations]({{< ref "/installation/dev-workstation#set-up-a-workstation-without-internet-access" >}}) with the Bicep CLI and a local Radius extension.
