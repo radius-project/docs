@@ -44,7 +44,7 @@ You can use your own application or fork one of these open-source samples:
 ## Step 1: Install the plugin
 
 1. Open the GitHub Copilot app.
-2. Open the **Customize** tab in the side menu, and then select **Plugins**. Search for `radius`, and then install the plugin.
+2. Open the **Customize** tab in the side menu. On the **Browse** tab, select **Plugins** in the **All types** list, search for `radius`, and then install the plugin.
 
    {{< image src="search-and-install-radius-plugin.png" alt="Available plugins filtered to show the Radius plugin with the Install action" width=800px >}}
    <br />
