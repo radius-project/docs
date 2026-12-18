@@ -126,7 +126,7 @@ When the Environment configuration is complete, Radius Canvas displays **Plan de
 
 Reviewing the plan does not deploy or change cloud resources.
 
-Before you deploy, check the [`azure-aks` Recipe Pack README](https://github.com/radius-project/resource-types-contrib/blob/main/recipe-packs/azure-aks/README.md) for changes your Application might need, such as TLS settings.
+Before you deploy, make sure your Application connects to its databases and caches over TLS. The Azure Redis and PostgreSQL recipes in the `azure-aks` Recipe Pack require TLS. For details, see the [`azure-aks` Recipe Pack README](https://github.com/radius-project/resource-types-contrib/blob/main/recipe-packs/azure-aks/README.md).
 
 ## Step 5: Deploy your Application
 
@@ -144,7 +144,7 @@ When the deployment completes, return to the **Application graph** and open the 
 {{< image src="deployed-application-graph.png" alt="Deployed view of the Application graph" width=800px >}}
 <br />
 
-Select a deployed resource, and then select **View in Azure portal** to open that service in the Azure portal.
+To open a service in the Azure portal, select an Azure resource, such as the database, and then select **View in portal**.
 
 ## Step 6: Access your Application
 
