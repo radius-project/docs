@@ -44,7 +44,7 @@ You can use your own application or fork one of these open-source samples:
 ## Step 1: Install the plugin
 
 1. Open the GitHub Copilot app.
-2. Open the **Customize** tab in the side menu, and then select **Plugins**. Search for `radius`, and then install the plugin.
+2. Open the **Customize** tab in the side menu. On the **Browse** tab, select **Plugins** in the **All types** list, search for `radius`, and then install the plugin.
 
    {{< image src="search-and-install-radius-plugin.png" alt="Available plugins filtered to show the Radius plugin with the Install action" width=800px >}}
    <br />
@@ -118,13 +118,15 @@ When the Environment configuration is complete, Radius Canvas displays **Plan de
 
 1. Confirm that the correct Application, branch, and Environment are selected.
 
-   {{< image src="planned-application-graph.png" alt="Radius Canvas Planned view showing Application workloads and supporting infrastructure" width=800px >}}
+   {{< image src="planned-application-graph.png" alt="Planned view for an Azure Environment showing Azure Kubernetes Service, Azure Database for PostgreSQL, and Azure Cache for Redis Enterprise" width=800px >}}
    <br />
 
 2. Review the planned Application and supporting infrastructure.
 3. Select a resource to review its Radius resource type, connections, and links to **View source code** or **View app definition**.
 
 Reviewing the plan does not deploy or change cloud resources.
+
+Before you deploy, make sure your Application connects to its databases and caches over TLS. The Azure Redis and PostgreSQL recipes in the `azure-aks` Recipe Pack require TLS. For details, see the [`azure-aks` Recipe Pack README](https://github.com/radius-project/resource-types-contrib/blob/main/recipe-packs/azure-aks/README.md).
 
 ## Step 5: Deploy your Application
 
@@ -141,6 +143,8 @@ When the deployment completes, return to the **Application graph** and open the 
 
 {{< image src="deployed-application-graph.png" alt="Deployed view of the Application graph" width=800px >}}
 <br />
+
+To open a service in the Azure portal, select an Azure resource, such as the database, and then select **View in portal**.
 
 ## Step 6: Access your Application
 
