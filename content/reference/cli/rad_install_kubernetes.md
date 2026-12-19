@@ -23,10 +23,6 @@ resource group, environment, and recipe pack for deploying applications.
 
 Overrides can be set by specifying Helm chart values with the '--set' flag. For more information visit https://docs.radapp.io/guides/operations/kubernetes/install/.
 
-Warning: Radius RBAC is a work in progress. Full functionality is not guaranteed.
-The 'global.rbac.enabled' and 'global.rbac.dryRun' Helm settings are experimental.
-Do not rely on RBAC for production access control.
-
 Contour chart values can be set with '--contour-set' and '--contour-set-file'. They take precedence over the values that Radius sets.
 When the cluster already has Gateway API CRDs from another installer, such as the Traefik chart in k3s, Radius uses them
 instead of letting Contour take them over. Before it installs anything, Radius checks that they serve the versions that Contour needs,
@@ -133,7 +129,7 @@ rad install kubernetes --timeout 15m
       --ca-bundle string                    Path to exactly one public dedicated signing CA PEM for --cert-issuer; never a private key or parent chain
       --ca-cert string                      Path to a dedicated signing CA PEM (requires --ca-key; private material is never stored in Helm)
       --ca-key string                       Path to the signing CA private key (requires --ca-cert; imports a retained, create-only Kubernetes Secret)
-      --ca-rotation-phase string            CA rotation phase (blocked pending authenticated consumer observation; CA recovery is unsupported)
+      --ca-rotation-phase string            CA rotation phase: publish, adopt, issue, retire, or recover (before issuance only; forward-only afterwards); each barrier waits for observed loaded trust
       --ca-secret string                    Existing operator-owned TLS signing Secret in radius-system; never adopted or overwritten
       --cert-issuer string                  Existing cert-manager.io Issuer/name or ClusterIssuer/name; requires dedicated public --ca-bundle on fresh install; connected checks establish issuer readiness only
       --chart string                        Specify a file path to a helm chart to install Radius from
@@ -144,7 +140,7 @@ rad install kubernetes --timeout 15m
   -h, --help[=true|false]                   help for kubernetes
       --mtls-provider string                Unsupported legacy provider selector; use --tls-provider on a token-authenticated installation
       --reinstall[=true|false]              Specify to force reinstallation of Radius
-      --rotate-ca[=true|false]              Replace both Radius-owned CAs (aggregation only with external TLS); currently blocked pending authenticated consumer observation
+      --rotate-ca[=true|false]              Replace both Radius-owned CAs (aggregation only with external TLS); internal CA changes stay blocked until every component, including the deployment engine, reports its loaded trust
       --set stringArray                     Set values on the command line (can specify multiple or separate values with commas: key1=val1,key2=val2)
       --set-file stringArray                Set values from files on the command line (can specify multiple or separate files with commas: key1=filename1,key2=filename2)
       --skip-contour-install[=true|false]   Install Contour ingress controller (enabled by default)

@@ -41,15 +41,14 @@ aggregation DNS profiles; external requires aggregation DNS only. Local CA feasi
 proof of issuance by an external backend. Public trust staging and convergence require the
 paired certificate lifecycle implementation.
 
-Replacing component images does not enable CA rotation or recovery in this CLI.
-Rotation is blocked before any changes because the CLI cannot verify which trust
-bundles the running components have loaded. Recovery after CA expiry or compromise
-is not supported.
-
-Warning: Radius RBAC is a work in progress. Full functionality is not guaranteed.
-The 'global.rbac.enabled' and 'global.rbac.dryRun' Helm settings are experimental,
-including when their values are preserved from a previous installation.
-Do not rely on RBAC for production access control.
+Replacing component images does not rotate or recover a CA. '--ca-rotation-phase'
+runs the CA lifecycle (publish, adopt, issue, retire), and each barrier waits until
+every component reports the trust it has loaded. A rotation that changes internal
+trust is blocked before any changes until the deployment engine reports its loaded
+trust (radius-project/radius#14047). '--ca-rotation-phase recover' abandons a lifecycle
+before issuance and finishes only when every component is observed on the previous CA
+alone; from issuance onward the lifecycle is forward-only. Recovery after CA expiry or
+compromise is not supported.
 
 When Contour is installed, the upgrade also upgrades it. Contour chart values can be set with
 '--contour-set' and '--contour-set-file'. They take precedence over the values stored on the Contour
@@ -139,26 +138,28 @@ rad upgrade kubernetes --contour-set "contour.extraArgs={--disable-feature=tlsro
 ### Options
 
 ```
-      --ca-bundle string               Path to exactly one public dedicated signing CA PEM for --cert-issuer; never a private key or parent chain
-      --ca-cert string                 Path to a dedicated signing CA PEM (requires --ca-key; private material is never stored in Helm)
-      --ca-key string                  Path to the signing CA private key (requires --ca-cert; imports a retained, create-only Kubernetes Secret)
-      --ca-rotation-phase string       CA rotation phase (blocked pending authenticated consumer observation; CA recovery is unsupported)
-      --ca-secret string               Existing operator-owned TLS signing Secret in radius-system; never adopted or overwritten
-      --cert-issuer string             Existing cert-manager.io Issuer/name or ClusterIssuer/name; requires dedicated public --ca-bundle on fresh install; connected checks establish issuer readiness only
-      --chart string                   Specify a file path to a helm chart to upgrade Radius from
-  -c, --context string                 The Kubernetes context to use, will use the default if unset
-      --contour-set stringArray        Set Contour chart values on the command line when Contour is installed (can specify multiple or separate values with commas: key1=val1,key2=val2)
-      --contour-set-file stringArray   Set Contour chart values from files on the command line when Contour is installed (can specify multiple or separate files with commas: key1=filename1,key2=filename2)
-  -h, --help[=true|false]              help for kubernetes
-      --mtls-provider string           Unsupported legacy provider selector; use --tls-provider on a token-authenticated installation
-      --preflight-only[=true|false]    Run only preflight checks without performing the upgrade
-      --reset-values[=true|false]      Discard values previously stored on the Helm releases and use only the current --set / --set-file and --contour-set / --contour-set-file flags plus the new charts' defaults
-      --rotate-ca[=true|false]         Replace both Radius-owned CAs (aggregation only with external TLS); currently blocked pending authenticated consumer observation
-      --set stringArray                Set values on the command line (can specify multiple or separate values with commas: key1=val1,key2=val2)
-      --set-file stringArray           Set values from files on the command line (can specify multiple or separate files with commas: key1=filename1,key2=filename2)
-      --skip-preflight[=true|false]    Skip preflight checks before upgrade (not recommended)
-      --tls-provider string            Internal encryption provider: radius (default) or external (operator protects every connection, including storage and queues)
-      --version string                 Specify the version to upgrade to (default: CLI version, use 'latest' for latest available)
+      --ca-bundle string                               Path to exactly one public dedicated signing CA PEM for --cert-issuer; never a private key or parent chain
+      --ca-cert string                                 Path to a dedicated signing CA PEM (requires --ca-key; private material is never stored in Helm)
+      --ca-key string                                  Path to the signing CA private key (requires --ca-cert; imports a retained, create-only Kubernetes Secret)
+      --ca-rotation-phase string                       CA rotation phase: publish, adopt, issue, retire, or recover (before issuance only; forward-only afterwards); each barrier waits for observed loaded trust
+      --ca-secret string                               Existing operator-owned TLS signing Secret in radius-system; never adopted or overwritten
+      --cert-issuer string                             Existing cert-manager.io Issuer/name or ClusterIssuer/name; requires dedicated public --ca-bundle on fresh install; connected checks establish issuer readiness only
+      --chart string                                   Specify a file path to a helm chart to upgrade Radius from
+      --confirm-tls-provider-outage[=true|false]       Consent to stopping all Radius workloads while the TLS provider changes; Radius is unavailable until the transition completes (--yes does not imply this)
+  -c, --context string                                 The Kubernetes context to use, will use the default if unset
+      --contour-set stringArray                        Set Contour chart values on the command line when Contour is installed (can specify multiple or separate values with commas: key1=val1,key2=val2)
+      --contour-set-file stringArray                   Set Contour chart values from files on the command line when Contour is installed (can specify multiple or separate files with commas: key1=filename1,key2=filename2)
+  -h, --help[=true|false]                              help for kubernetes
+      --mtls-provider string                           Unsupported legacy provider selector; use --tls-provider on a token-authenticated installation
+      --preflight-only[=true|false]                    Run only preflight checks without performing the upgrade
+      --recover-tls-provider-transition[=true|false]   Restore the source TLS provider for a transition interrupted before its point of no return
+      --reset-values[=true|false]                      Discard values previously stored on the Helm releases and use only the current --set / --set-file and --contour-set / --contour-set-file flags plus the new charts' defaults
+      --rotate-ca[=true|false]                         Replace both Radius-owned CAs (aggregation only with external TLS); internal CA changes stay blocked until every component, including the deployment engine, reports its loaded trust
+      --set stringArray                                Set values on the command line (can specify multiple or separate values with commas: key1=val1,key2=val2)
+      --set-file stringArray                           Set values from files on the command line (can specify multiple or separate files with commas: key1=filename1,key2=filename2)
+      --skip-preflight[=true|false]                    Skip preflight checks before upgrade (not recommended)
+      --tls-provider string                            Internal encryption provider: radius (default) or external (operator protects every connection, including storage and queues)
+      --version string                                 Specify the version to upgrade to (default: CLI version, use 'latest' for latest available)
 ```
 
 ### Options inherited from parent commands
