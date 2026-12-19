@@ -32,7 +32,7 @@ rad resource delete Radius.Compute/containers orders --force
 ### Options
 
 ```
-      --force[=true|false]   Force the operation even if the resource is in a non-terminal provisioning state
+      --force[=true|false]   Force the operation even if the resource is in a non-terminal provisioning state or Radius can't confirm which resources a failed recipe deployment created
   -g, --group string         The resource group name
   -h, --help[=true|false]    help for delete
   -o, --output string        output format (supported formats are json, table) (default "table")

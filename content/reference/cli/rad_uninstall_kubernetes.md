@@ -25,14 +25,14 @@ rad uninstall kubernetes [flags]
 rad uninstall kubernetes
 
 # uninstall Radius from a specific Kubernetes cluster based on the Kubeconfig context
-rad uninstall kubernetes --kubecontext my-kubecontext
+rad uninstall kubernetes --context my-context
 ```
 
 ### Options
 
 ```
+  -c, --context string       The Kubernetes context to use, will use the default if unset
   -h, --help[=true|false]    help for kubernetes
-      --kubecontext string   The Kubernetes context to use, will use the default if unset
       --purge[=true|false]   Delete all data stored by Radius.
   -y, --yes[=true|false]     Automatically confirm uninstall prompts.
 ```
