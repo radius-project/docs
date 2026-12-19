@@ -114,6 +114,8 @@ rad resource-type show MyCompany.Resources/widgets
 rad resource-type list
 ```
 
+When [internal component authorization]({{< ref "/management/internal-authorization#custom-resource-types" >}}) runs in `Enforce` mode, you must also register custom Resource Types in `dynamicrp.ownedResourceTypes` (for example, `rad upgrade kubernetes --set 'dynamicrp.ownedResourceTypes={MyCompany.Resources/widgets}'`).
+
 ## Step 6: Publish a Bicep extension
 
 Registering the Resource Type makes it available to the Radius control plane. To give developers type checking and authoring support in Bicep, compile the definition into a Bicep extension with [`rad bicep publish-extension`]({{< ref rad_bicep_publish-extension >}}).

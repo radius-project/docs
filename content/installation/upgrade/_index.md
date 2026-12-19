@@ -70,6 +70,10 @@ To run only preflight checks without upgrading:
 rad upgrade kubernetes --preflight-only
 ```
 
+### Internal component authorization upgrades
+
+When [internal component authorization]({{< ref "/management/internal-authorization" >}}) is active (`DryRun` or `Enforce`), `rad upgrade kubernetes` automatically verifies `cert-manager` v1.20.0+ and requires target charts annotated with `radius.io/internal-auth-protocol: "1"`. Because `rad upgrade kubernetes` merges saved release values, clear `global.rbac.dryRun=false` explicitly when promoting `DryRun` to `Enforce` (along with the non-Enforce latch token), and clear any legacy `de.internalAuth.enabled` override with `--set de.internalAuth.enabled=null`. See [Switch between modes]({{< ref "/management/internal-authorization#switch-between-modes" >}}) for the full transition commands.
+
 ## Step 4: Verify the upgrade
 
 After the upgrade completes, verify all Radius pods are running.
@@ -121,3 +125,5 @@ If the Radius CLI rollback fails, you can roll back using Helm directly:
 # Roll back to a specific revision, e.g. revision 2
 helm rollback radius 2 -n radius-system
 ```
+
+When [internal component authorization]({{< ref "/management/internal-authorization" >}}) is active (`DryRun` or `Enforce`), do not bypass `rad rollback kubernetes` with plain `helm rollback`: `rad rollback kubernetes` enforces protocol v1 compatibility (rejecting target revisions that lack `radius.io/internal-auth-protocol: "1"`), certificate transition safety, and mode transition rules (for example, it blocks rolling back from `Off` to re-enable `DryRun` or `Enforce`).

@@ -83,6 +83,8 @@ To authorize Radius to connect to AWS using IAM Roles for Service Accounts (IRSA
 
     {{< image src="get-role-arn.png" width=700px alt="Screenshot of role details to get role ARN." >}}
 
+When [internal component authorization]({{< ref "/management/internal-authorization#cloud-credentials-recipes-databases-and-remote-target-clusters" >}}) runs in `Enforce` mode, only `ucp` mounts the IRSA web-identity token and brokers per-operation credentials to `applications-rp`, `dynamic-rp`, and `bicep-de`. Keeping `applications-rp` and `dynamic-rp` in the trust policy remains compatible with `Off` and `DryRun` modes.
+
 ## Step 2a: Interactively via `rad initialize`
 
 If Radius has not been installed already, [`rad initialize --full`]({{< ref rad_initialize >}}) can be used to interactively install Radius and configure AWS IRSA at the same time.

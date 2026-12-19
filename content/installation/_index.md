@@ -27,6 +27,7 @@ To install and run the Radius control plane you need:
 - [`kubectl`](https://kubernetes.io/docs/tasks/tools/) installed and configured with a context pointing to your target cluster.
 - Cluster-administrator (`cluster-admin`) access to the cluster. Radius installs CRDs, namespaces, RBAC resources, and an [aggregated API server](https://kubernetes.io/docs/concepts/extend-kubernetes/api-extension/apiserver-aggregation/), all of which require cluster-wide privileges.
 - Outbound network access from the cluster to pull the Radius container images and Helm chart from `ghcr.io`.
+- For internal component authorization (`DryRun` or `Enforce`): `cert-manager` v1.20.0 or later. `rad install kubernetes` and `rad upgrade kubernetes` install and verify `cert-manager` automatically; install `cert-manager` v1.20.0 or later beforehand when installing directly with Helm. See [How to configure internal component authorization]({{< ref "/management/internal-authorization" >}}).
 - For local clusters (kind or k3d): a container runtime such as Docker Desktop with at least 8 GB of memory allocated.
 
 ### Supported Kubernetes clusters

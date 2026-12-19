@@ -28,6 +28,8 @@ The following script creates an Entra ID application and the federated credentia
 
 Record the application's client ID (`appId`) and tenant ID (`tenant`).
 
+When [internal component authorization]({{< ref "/management/internal-authorization#cloud-credentials-recipes-databases-and-remote-target-clusters" >}}) runs in `Enforce` mode, only `ucp` mounts the workload identity token and brokers per-operation ARM tokens to `applications-rp`, `dynamic-rp`, and `bicep-de`. Keeping federated credentials for all four service accounts remains compatible with `Off` and `DryRun` modes.
+
 ## Step 2a: Interactively via `rad initialize`
 
 If Radius has not been installed already, [`rad initialize --full`]({{< ref rad_initialize >}}) can be used to interactively install Radius and configure Azure workload identity at the same time.
