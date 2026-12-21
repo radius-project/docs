@@ -15,7 +15,7 @@ The `@secure()` decorator alone doesn't keep a value out of Git or the `Deployme
 {{% /alert %}}
 
 {{% alert title="Not supported in Enforce mode" color="info" %}}
-When [internal component authorization]({{< ref "/management/internal-authorization#gitops-deployments" >}}) runs in `Enforce` mode, `DeploymentTemplate` `spec.parameterReferences` (Secret-backed parameters) are refused.
+In [internal component authorization]({{< ref "/management/internal-authorization#gitops-deployments" >}}) `Enforce` mode, `DeploymentTemplate` `spec.parameterReferences` are refused.
 {{% /alert %}}
 
 ## Procedure summary

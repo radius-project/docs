@@ -59,7 +59,7 @@ In full mode, `rad initialize` interactively prompts you for all available confi
 
 Use `--full` when the defaults do not match your setup, for example when you want a non-default Environment or namespace, or when you need to configure cloud providers during initialization.
 
-When [internal component authorization]({{< ref "/management/internal-authorization" >}}) runs in `Enforce` mode on an in-cluster installation, `rad initialize` and `rad initialize --full` automatically create `RoleBinding/radius-template-<hash>` in the chosen existing namespace using your Kubernetes credentials, or fail with an error naming the `ClusterRole`, `ServiceAccount`, and namespace an administrator must bind if you lack permission to create `RoleBinding`s there.
+In [internal component authorization]({{< ref "/management/internal-authorization" >}}) `Enforce` mode on an in-cluster installation, `rad initialize` (with or without `--full`) creates `RoleBinding/radius-template-<hash>` in the chosen existing namespace with your Kubernetes credentials. Without permission to create `RoleBinding`s there, it fails and names the `ClusterRole`, `ServiceAccount`, and namespace an administrator must bind.
 
 ## Using `rad install`
 
@@ -83,17 +83,17 @@ rad install kubernetes --set-file global.rootCA.cert=/etc/ssl/your-root-ca.crt
 
 ### Enable internal component authorization
 
-Pass `global.rbac.dryRun=true` or `global.rbac.enabled=true` (never both) to authenticate internal calls across Radius and the Deployment Engine (`bicep-de`). Both modes automatically configure `cert-manager` v1.20.0+ and enable internal authentication on `ucp`, `applications-rp`, `dynamic-rp`, `controller`, and `bicep-de`:
+Set `global.rbac.dryRun=true` or `global.rbac.enabled=true` (never both). Either mode sets up `cert-manager` v1.20.0+ and enables internal authentication on `ucp`, `applications-rp`, `dynamic-rp`, `controller`, and `bicep-de`:
 
 ```bash
-# Audit internal component authorization without blocking requests (DryRun)
+# DryRun: log would-deny decisions without blocking
 rad install kubernetes --set global.rbac.dryRun=true
 
-# Enforce internal component authorization and per-Environment identities (Enforce)
+# Enforce: block failed checks and use per-Environment identities
 rad install kubernetes --set global.rbac.enabled=true
 ```
 
-See [How to configure internal component authorization]({{< ref "/management/internal-authorization" >}}) for certificate options, switching between modes, preparing Environment namespaces and `RoleBinding`s, and the [External TLS operator contract]({{< ref "/management/internal-authorization/external-tls" >}}).
+For certificate options, mode switching, and Environment `RoleBinding`s, see [How to configure internal component authorization]({{< ref "/management/internal-authorization" >}}) and the [External TLS operator contract]({{< ref "/management/internal-authorization/external-tls" >}}).
 
 ## Using Helm
 
@@ -122,14 +122,14 @@ Whether you install with `rad install kubernetes --set` or with Helm directly, t
 | `global.prometheus.path` | `"/metrics"` | Metrics endpoint. |
 | `global.prometheus.port` | `9090` | Metrics port. |
 | `global.rootCA.cert` | | Root CA certificate injected into Radius containers. Use `--set-file global.rootCA.cert=[cert file]`. |
-| `global.rbac.dryRun` | `false` | Enables internal component authorization in `DryRun` mode across Radius and `bicep-de`. Cannot be combined with `global.rbac.enabled=true`. |
-| `global.rbac.enabled` | `false` | Enables internal component authorization in `Enforce` mode across Radius and `bicep-de`. Cannot be combined with `global.rbac.dryRun=true`. |
-| `global.imageRegistry` | `""` (uses `ghcr.io/radius-project`) | Container image registry override for all Radius control-plane components (required instead of per-component overrides on `ucp`, `rp`, `dynamicrp`, and `controller` when `DryRun` or `Enforce` is enabled). |
-| `global.imageTag` | `""` (uses the chart's `appVersion`) | Container image tag override for all Radius control-plane components. |
+| `global.rbac.dryRun` | `false` | Internal component authorization `DryRun` mode. Can't combine with `global.rbac.enabled=true`. |
+| `global.rbac.enabled` | `false` | Internal component authorization `Enforce` mode. Can't combine with `global.rbac.dryRun=true`. |
+| `global.imageRegistry` | `""` (uses `ghcr.io/radius-project`) | Image registry for all control-plane components. In `DryRun` and `Enforce`, use this instead of per-component overrides on `ucp`, `rp`, `dynamicrp`, and `controller`. |
+| `global.imageTag` | `""` (uses the chart's `appVersion`) | Image tag for all control-plane components. |
 | `rp.image` | `applications-rp` | Location of the Radius resource provider (RP) image (`Off` mode only). |
 | `rp.tag` | `global.imageTag`, then the chart's `appVersion` | Tag of the Radius resource provider (RP) image (`Off` mode only). |
 | `rp.publicEndpointOverride` | `""` | Public endpoint of the Kubernetes cluster. Overrides automatic public endpoint detection. |
-| `de.image` | `deployment-engine` | Location of the Bicep deployment engine (DE) image. In `DryRun` and `Enforce`, custom DE images emit an unverified-pairing warning and must support internal auth protocol v1. |
+| `de.image` | `deployment-engine` | Location of the Bicep deployment engine (DE) image. In `DryRun` and `Enforce`, a custom image triggers an unverified-pairing warning and must support internal auth protocol v1. |
 | `de.tag` | `global.imageTag`, then the chart's `appVersion` | Tag of the Bicep deployment engine (DE) image. |
 | `ucp.image` | `ucpd` | Location of the universal control plane (UCP) image (`Off` mode only). |
 | `ucp.tag` | `global.imageTag`, then the chart's `appVersion` | Tag of the universal control plane (UCP) image (`Off` mode only). |

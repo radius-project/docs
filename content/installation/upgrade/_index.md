@@ -72,7 +72,7 @@ rad upgrade kubernetes --preflight-only
 
 ### Internal component authorization upgrades
 
-When [internal component authorization]({{< ref "/management/internal-authorization" >}}) is active (`DryRun` or `Enforce`), `rad upgrade kubernetes` automatically verifies `cert-manager` v1.20.0+ and requires target charts annotated with `radius.io/internal-auth-protocol: "1"`. Because `rad upgrade kubernetes` merges saved release values, clear `global.rbac.dryRun=false` explicitly when promoting `DryRun` to `Enforce` (along with the non-Enforce latch token), and clear any legacy `de.internalAuth.enabled` override with `--set de.internalAuth.enabled=null`. See [Switch between modes]({{< ref "/management/internal-authorization#switch-between-modes" >}}) for the full transition commands.
+With [internal component authorization]({{< ref "/management/internal-authorization" >}}) in `DryRun` or `Enforce`, `rad upgrade kubernetes` verifies `cert-manager` v1.20.0+ and requires target charts annotated `radius.io/internal-auth-protocol: "1"`. It merges saved release values, so when promoting `DryRun` to `Enforce`, set `global.rbac.dryRun=false` explicitly and pass the non-Enforce latch token. Clear a legacy `de.internalAuth.enabled` override with `--set de.internalAuth.enabled=null`. See [Switch between modes]({{< ref "/management/internal-authorization#switch-between-modes" >}}).
 
 ## Step 4: Verify the upgrade
 
@@ -119,9 +119,9 @@ rad rollback kubernetes
 - **Custom Helm values**: Previous configuration values are restored with the rollback.
 - **Workspace configuration**: Local Workspace configuration (in `~/.rad`) is not affected by rollback.
 
-If either the current or the target revision runs [internal component authorization]({{< ref "/management/internal-authorization" >}}) in `DryRun` or `Enforce`, do not bypass `rad rollback kubernetes` with plain `helm rollback`, even when the Radius CLI rollback fails. `rad rollback kubernetes` enforces protocol v1 compatibility (rejecting target revisions that lack `radius.io/internal-auth-protocol: "1"`), certificate transition safety, and mode transition rules (for example, it blocks rolling back from `Off` to re-enable `DryRun` or `Enforce`). Resolve the reported error instead.
+If the current or target revision runs [internal component authorization]({{< ref "/management/internal-authorization" >}}) in `DryRun` or `Enforce`, never fall back to `helm rollback`, even if `rad rollback kubernetes` fails; resolve the reported error. `rad rollback kubernetes` enforces protocol v1 (rejecting revisions without `radius.io/internal-auth-protocol: "1"`), certificate transition safety, and mode rules (for example, it won't roll back from `Off` to re-enable `DryRun` or `Enforce`).
 
-If both revisions run with internal component authorization `Off` and the Radius CLI rollback fails, you can roll back using Helm directly:
+If both revisions run with internal component authorization `Off` and the Radius CLI rollback fails, roll back with Helm directly:
 
 ```bash
 # Roll back to a specific revision, e.g. revision 2

@@ -35,5 +35,5 @@ Radius integrates with the following GitOps tools:
 - [Flux]({{< ref "/integrations/gitops/flux" >}}): Configure a repository with `radius-gitops-config.yaml` so Radius deploys the Bicep files that Flux syncs.
 
 {{% alert title="GitOps in DryRun and Enforce modes" color="info" %}}
-When [internal component authorization]({{< ref "/management/internal-authorization#gitops-deployments" >}}) runs in `Enforce` mode, GitOps reconciliation is deny-by-default: you must authorize deployment namespaces in `global.rbac.namespaceMappings` and Flux repositories in `global.rbac.gitopsSources`, and [Secret-backed parameters]({{< ref "/integrations/gitops/secret-parameters" >}}) (`spec.parameterReferences`) are refused. In `DryRun` mode, unauthorized GitOps templates log would-deny previews.
+In [internal component authorization]({{< ref "/management/internal-authorization#gitops-deployments" >}}) `Enforce` mode, GitOps is deny-by-default: authorize deployment namespaces in `global.rbac.namespaceMappings` and Flux repositories in `global.rbac.gitopsSources`. [Secret-backed parameters]({{< ref "/integrations/gitops/secret-parameters" >}}) (`spec.parameterReferences`) are refused. `DryRun` logs would-deny previews instead.
 {{% /alert %}}
