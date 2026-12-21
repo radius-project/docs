@@ -119,11 +119,11 @@ rad rollback kubernetes
 - **Custom Helm values**: Previous configuration values are restored with the rollback.
 - **Workspace configuration**: Local Workspace configuration (in `~/.rad`) is not affected by rollback.
 
-If the Radius CLI rollback fails, you can roll back using Helm directly:
+If either the current or the target revision runs [internal component authorization]({{< ref "/management/internal-authorization" >}}) in `DryRun` or `Enforce`, do not bypass `rad rollback kubernetes` with plain `helm rollback`, even when the Radius CLI rollback fails. `rad rollback kubernetes` enforces protocol v1 compatibility (rejecting target revisions that lack `radius.io/internal-auth-protocol: "1"`), certificate transition safety, and mode transition rules (for example, it blocks rolling back from `Off` to re-enable `DryRun` or `Enforce`). Resolve the reported error instead.
+
+If both revisions run with internal component authorization `Off` and the Radius CLI rollback fails, you can roll back using Helm directly:
 
 ```bash
 # Roll back to a specific revision, e.g. revision 2
 helm rollback radius 2 -n radius-system
 ```
-
-When [internal component authorization]({{< ref "/management/internal-authorization" >}}) is active (`DryRun` or `Enforce`), do not bypass `rad rollback kubernetes` with plain `helm rollback`: `rad rollback kubernetes` enforces protocol v1 compatibility (rejecting target revisions that lack `radius.io/internal-auth-protocol: "1"`), certificate transition safety, and mode transition rules (for example, it blocks rolling back from `Off` to re-enable `DryRun` or `Enforce`).

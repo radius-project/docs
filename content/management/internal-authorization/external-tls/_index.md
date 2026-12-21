@@ -61,16 +61,16 @@ On every request, the receiving component validates:
 ### Rotation and clock synchronization
 
 - **Go control-plane callers (`ucp`, `applications-rp`, `dynamic-rp`, `controller`):** Reread rotated token files automatically (at least once per minute) and apply a 1-minute clock-skew allowance during validation.
-- **Deployment Engine (`bicep-de`):** Reads the projected token file on every outbound request and validates incoming tokens with **zero clock-skew allowance**. Keep all Kubernetes node clocks synchronized with NTP.
+- **Deployment Engine (`bicep-de`):** Reads the projected token file on every outbound request and validates incoming token expiration with **zero clock-skew allowance** while accepting a `nbf` claim up to 60 seconds in the future. Keep all Kubernetes node clocks synchronized with NTP.
 - **Unreadable token files:** If a projected token file is missing, empty, or unreadable, outbound calls fail closed instead of sending unauthenticated requests.
 
 ### Offline verification and compromise response
 
 Receivers validate JWTs offline using cached signing keys without calling Kubernetes `TokenReview` or checking live Pod or `ServiceAccount` UIDs:
 
-- **No immediate revocation on Pod or RBAC deletion:** Deleting a Pod, deleting a `ServiceAccount`, or removing Kubernetes RBAC bindings **does not revoke** already-issued tokens until their `exp` claim expires (up to 10 minutes).
+- **No immediate revocation on Pod or RBAC deletion:** Deleting a Pod, deleting a `ServiceAccount`, or removing Kubernetes RBAC bindings **does not revoke** already-issued tokens. Tokens live for up to 10 minutes, and Go receivers accept them for up to 1 more minute past `exp` because of their clock-skew allowance.
 - **Signing key cache:** Components refresh cluster signing keys every 5 minutes (with a 30-second rate limit on unknown `kid` refreshes in Radius) and retain cached keys for up to 15 minutes across failed refresh attempts.
-- **Incident response on compromise:** If a pod or projected token is compromised, immediately isolate the workload in your mesh or network policy, stop the pod, revoke permission to mint new tokens, and either wait out the remaining token `exp` window or rotate the cluster's `ServiceAccount` signing keys.
+- **Incident response on compromise:** If a pod or projected token is compromised, immediately isolate the workload in your mesh or network policy, stop the pod, revoke permission to mint new tokens, and either keep the workload isolated until the remaining token `exp` window plus the 1-minute receiver allowance has passed, or rotate the cluster's `ServiceAccount` signing keys. Receivers keep using cached signing keys until their next refresh, so key rotation takes effect only after every component has refreshed its keys.
 
 ## Fail-closed vs. DryRun behavior
 

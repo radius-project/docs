@@ -63,8 +63,8 @@ By default, Radius provisions SPIFFE server TLS certificates through `cert-manag
 | --- | --- | --- |
 | `global.rbac.tls.provider` | `radius` (default) | Uses SPIFFE server TLS (`spiffe://<trustDomain>/ns/<namespace>/sa/<receiver>`, where `global.rbac.spiffe.trustDomain` defaults to `radius.internal`) with server certificates at `/var/run/radius/spiffe` and public `ca.crt` at `/var/run/radius/ca`. |
 | `global.rbac.tls.provider` | `external` (`--tls-provider external`) | Serves internal component listeners over HTTP behind customer-provided authenticated encryption, while UCP's aggregated API on port `9443` keeps its HTTPS certificate. Requires fulfilling the [External TLS operator contract]({{< ref "/management/internal-authorization/external-tls" >}}). |
-| `global.rbac.certificates.mode` | `selfSigned` (default) | Bootstraps independent `radius-ca` and `radius-apiserver-ca` certificate authorities. |
-| `global.rbac.certificates.mode` | `caSecret` | Uses a customer-supplied CA (`--ca-secret` or `--ca-cert` and `--ca-key`, plus `--ca-bundle`). |
+| `global.rbac.certificates.mode` | `selfSigned` (default) | Bootstraps independent `radius-ca` and `radius-apiserver-ca` certificate authorities (only `radius-apiserver-ca` with the `external` TLS provider). |
+| `global.rbac.certificates.mode` | `caSecret` | Uses a customer-supplied CA (`--ca-secret`, or `--ca-cert` with `--ca-key`). `--ca-bundle` applies only to `issuerRef`. |
 | `global.rbac.certificates.mode` | `issuerRef` | Uses an external `cert-manager` issuer (`--cert-issuer` plus `--ca-bundle`), with operator `CertificateRequest` approval restricted to the release namespace and the single expected SAN. |
 
 ## Switch between modes
@@ -72,8 +72,8 @@ By default, Radius provisions SPIFFE server TLS certificates through `cert-manag
 ### Promote DryRun to Enforce
 
 1. Exercise your Applications, recipes, and GitOps pipelines in `DryRun`, then inspect component logs for `authzWouldDeny` and `Execution approval preview` entries (`wouldIssue=false`, `authzCaller`, `authzReason`, `authzFields`). Resolve any missing namespace `RoleBinding`s, GitOps mappings, or `dynamicrp.ownedResourceTypes` entries first.
-1. Stop non-Enforce UCP instances and wait for all in-flight operations to drain.
-1. Read the latest non-Enforce latch token (`LATCH_TOKEN`) emitted in the UCP startup logs.
+1. Record the latch token (`LATCH_TOKEN`) from the most recent UCP startup log entry `Published the non-enforce execution mode latch` (the `token` field). Every UCP start in `Off` or `DryRun` publishes a new token that replaces the previous one, so use the latest entry and make sure no further non-Enforce UCP starts before the upgrade.
+1. Stop all non-Enforce UCP instances and wait for all work they forwarded to resource providers and workers to finish. Stopping UCP does not retract work it already dispatched.
 1. Upgrade Radius, explicitly setting `global.rbac.dryRun=false` because `rad upgrade kubernetes` merges saved release values:
 
    ```bash
@@ -83,7 +83,7 @@ By default, Radius provisions SPIFFE server TLS certificates through `cert-manag
      --set "ucp.executionModeFence.confirmNonEnforceStopped=$LATCH_TOKEN"
    ```
 
-UCP activates `Enforce` only after the latch token matches and live `providerRevocation` verification succeeds. Until verification finishes, UCP returns `503 AuthorizationUnavailable` while `GET /status` stays available.
+UCP activates `Enforce` only after the latch token matches and live `providerRevocation` verification succeeds. Until then, UCP's internal execution mutation APIs return `503 AuthorizationUnavailable`, while the read-only internal execution status route (`/internal/execution/status`, which still requires an authenticated component caller) stays available. If the token is missing or stale, the Enforce UCP logs `Execution APIs stay closed until every non-enforce UCP has stopped` with the latch's current `token`; confirm that token with another `rad upgrade kubernetes --set "ucp.executionModeFence.confirmNonEnforceStopped=<token>"`.
 
 ### Switch from DryRun or Enforce to Off
 
@@ -97,12 +97,12 @@ Switching to `Off` retains `radius-ca`, `radius-apiserver-ca`, `radius-selfsigne
 
 ### Enable DryRun or Enforce from Off
 
-- **Previously enabled `selfSigned` installations:** If an earlier enabled installation used `selfSigned` certificates and left its bootstrap journal and CAs intact, re-enable `DryRun` or `Enforce` in place with `rad upgrade kubernetes` or `rad install kubernetes --reinstall` (`rad` stages UCP through `radius-apiserver-transition`). `rad rollback kubernetes` cannot re-enable authorization from `Off`.
+- **Previously enabled `selfSigned` installations:** If an earlier enabled installation used `selfSigned` certificates and left its bootstrap journal and CAs intact, re-enable `DryRun` or `Enforce` in place with `rad upgrade kubernetes` or `rad install kubernetes --reinstall` (`rad` stages UCP through `radius-apiserver-transition`). `rad rollback kubernetes` cannot re-enable authorization from `Off`. A UCP that ran in `Off` also publishes a non-Enforce latch, so when the target is `Enforce`, record and confirm the latest latch token as described in [Promote DryRun to Enforce](#promote-dryrun-to-enforce).
 - **Fresh `Off` or bring-your-own-certificate installations:** If authorization was never enabled on the installation, or if the installation used `caSecret` or `issuerRef`, in-place enablement is not supported. Run `rad uninstall kubernetes --purge` (which deletes stored Radius data) and perform a fresh `rad install kubernetes` with `DryRun` or `Enforce`.
 
 ### Switch TLS providers or rotate CAs
 
-- **Change TLS provider (`radius` and `external`):** Run `rad upgrade kubernetes --tls-provider <radius|external> --confirm-tls-provider-outage`. Use `--recover-tls-provider-transition` to abandon an interrupted transition before applying. When passing `--reset-values`, restate any stored TLS provider explicitly.
+- **Change TLS provider (`radius` and `external`):** Run `rad upgrade kubernetes --tls-provider <radius|external> --confirm-tls-provider-outage`. The transition stops every Radius workload until the new provider is verified, requires `DryRun` or `Enforce`, and cannot change the authorization mode in the same upgrade. Switching from `external` to `radius` supports only `selfSigned` certificates; `caSecret` and `issuerRef` installations cannot switch back ([`radius-project/radius#14047`](https://github.com/radius-project/radius/issues/14047)). Use `--recover-tls-provider-transition` to abandon an interrupted transition that is still stopping workloads; once it begins applying the new release, finish it by rerunning the same `rad upgrade kubernetes` selection. When passing `--reset-values`, restate any stored TLS provider explicitly.
 - **Rotate CAs:** Advance through `--ca-rotation-phase` (`publish`, `adopt`, `issue`, `retire`, or `recover` before issuance). Each phase waits for component loaded-trust reports; internal-CA rotation remains gated on Deployment Engine loaded-trust reporting ([`radius-project/radius#14047`](https://github.com/radius-project/radius/issues/14047)).
 
 ## What changes for users and operators
@@ -126,14 +126,14 @@ To inspect `ServiceAccount`s that Radius has already created for existing Enviro
 
 ```bash
 kubectl get serviceaccounts -n radius-deployers \
-  -o custom-columns=NAME:.metadata.name,ENVIRONMENT:.metadata.annotations.radius\.dev/environment
+  -o 'custom-columns=NAME:.metadata.name,ENVIRONMENT:.metadata.annotations.radius\.dev/environment'
 ```
 
 Radius automatically creates `RoleBinding/radius-template` (bound to `ClusterRole/radius-template`) **only** in namespaces that Radius itself created for that Environment. How you prepare namespaces depends on how you create the Environment:
 
 | Workflow | Namespace and `RoleBinding` behavior in `Enforce` |
 | --- | --- |
-| `rad init` / `rad init --full` (`rad initialize`, in-cluster) | Automatically creates `RoleBinding/radius-template-<hash>` to `ClusterRole/radius-template` in the selected existing namespace (`default` for plain `rad init`) using your Kubernetes user credentials. If the namespace is missing or you lack RBAC to create `RoleBinding`s there, `rad init` fails and prints the exact `RoleBinding` YAML for an administrator to apply. On a remote target cluster, `rad init` reminds you to create the `RoleBinding` on the target cluster. |
+| `rad init` / `rad init --full` (`rad initialize`, in-cluster) | Automatically creates `RoleBinding/radius-template-<hash>` to `ClusterRole/radius-template` in the selected existing namespace (`default` for plain `rad init`) using your Kubernetes user credentials. If the namespace is missing, `rad init` fails and asks you to create it. If you lack RBAC to create `RoleBinding`s there, `rad init` fails and names the `ClusterRole`, `ServiceAccount`, and namespace an administrator must bind (see the example `RoleBinding` manifest below). On a remote target cluster, `rad init` reminds you to create the `RoleBinding` on the target cluster. |
 | `rad env create` (`rad environment create`) or Bicep `Radius.Core/environments` | Never creates the Kubernetes `Namespace` or `RoleBinding`. You must create both beforehand, or Radius rejects the Environment with HTTP 400 naming the missing binding and `ServiceAccount`. |
 | Legacy `Applications.Core/environments` and `<env-ns>-<app>` namespaces | Radius creates and binds missing namespaces automatically, **except** pre-existing namespaces (such as `default`), unowned namespaces, namespaces deleted and recreated with a new UID, or an `extension kubernetes` resource deployed in parallel in the same template that creates a new `Applications.Core` Environment. Pre-bind those namespaces or deployments fail with `Forbidden`. |
 
@@ -171,14 +171,14 @@ Additional template and recipe identity rules in `Enforce`:
 In both `DryRun` and `Enforce`:
 
 - **Pod Security Admission labels:** Radius applies additive Pod Security labels (`global.rbac.podSecurityLevel`, `baseline` by default, or `restricted`) to namespaces it creates or updates, setting `warn` and `audit` in `DryRun` and adding `enforce` in `Enforce`. Applied labels remain on namespaces even if Radius is later switched to `Off`.
-- **Control-plane namespace isolation:** Environments, Applications, Secret references, and `Applications.Core/secretStores` that target `radius-system` or `kube-*` namespaces are rejected with `AdmissionPolicyDenied` in `Enforce` (and logged as would-deny in `DryRun`). On Kubernetes 1.30 and later, this isolation is also enforced by the `radius-control-plane-isolation` and `radius-control-plane-secrets` `ValidatingAdmissionPolicy` resources.
+- **Control-plane namespace isolation:** Environments, Applications, Secret references, and `Applications.Core/secretStores` that target the Radius control-plane namespace (`radius-system` by default, unless they deploy to a distinct `global.targetCluster`) or the Kubernetes system namespaces `kube-system`, `kube-public`, and `kube-node-lease` are rejected with `AdmissionPolicyDenied` in `Enforce` (and logged as would-deny in `DryRun`). Separately, per-Environment template identities refuse to deploy into any `kube-` prefixed namespace. On Kubernetes 1.30 and later, this isolation is also enforced by the `radius-control-plane-isolation` and `radius-control-plane-secrets` `ValidatingAdmissionPolicy` resources.
 
 ### GitOps deployments
 
 GitOps reconciliation via `DeploymentTemplate` and [Flux]({{< ref "/integrations/gitops/flux" >}}) is **deny-by-default** in `Enforce` (and logs would-deny previews in `DryRun`):
 
 - **Authorize `DeploymentTemplate` namespaces:** Configure `global.rbac.namespaceMappings.<namespace>` with a positive integer `revision`, canonical `resourceGroups` resource IDs (such as `/planes/radius/local/resourceGroups/default`), and exact `environments` resource IDs. Increment `revision` on every edit. To withdraw authority from a namespace, keep the namespace key with empty lists and a higher `revision` rather than deleting the key.
-- **Authorize Flux `GitRepository` sources:** Register each repository in `global.rbac.gitopsSources` with its `namespace`, `name`, exact `url` (including any `.git` suffix), `revision`, and allowed `destinations` (target Kubernetes namespace names). Radius rejects `spec.include` and escaped or interpolated Bicep paths, and never auto-prunes removed templates.
+- **Authorize Flux `GitRepository` sources:** Register each repository in `global.rbac.gitopsSources` with its `namespace`, `name`, exact `url` (including any `.git` suffix), `revision`, and allowed `destinations` (target Kubernetes namespace names). In `Enforce`, Radius rejects `spec.include` and escaped or interpolated Bicep paths, and never auto-prunes removed templates. `DryRun` only logs these would-deny decisions: it still applies each revision and deletes `DeploymentTemplate`s removed from the repository configuration.
 - **Secret-backed parameters and deletion:** `DeploymentTemplate` `spec.parameterReferences` ([Secret-backed parameters]({{< ref "/integrations/gitops/secret-parameters" >}})) are refused in `Enforce`. Deleting a `DeploymentTemplate` deletes its recorded Radius-plane outputs through UCP.
 
 Example Helm values for authorizing a Flux repository and `app` deployment namespace:
