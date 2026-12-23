@@ -41,7 +41,7 @@ To uninstall the Radius control plane while keeping your Radius configuration an
 rad uninstall kubernetes
 ```
 
-Radius stores its data in the `radius-system` namespace, so the namespace and the Radius CRDs remain in the cluster. When you reinstall Radius in the same cluster, your existing Resource Groups, Environments, and Applications are available again.
+Radius stores its data in the `radius-system` namespace, so the namespace and the Radius CRDs remain in the cluster. When you reinstall Radius in the same cluster, your existing Resource Groups, Environments, and Applications are available again. If [internal component authorization]({{< ref "/management/internal-authorization#switch-between-modes" >}}) was enabled and then switched to `Off`, uninstalling also removes the retained CAs and bootstrap journal. To move a never-enabled or bring-your-own-certificate installation to `DryRun` or `Enforce`, run `rad uninstall kubernetes --purge` and reinstall.
 
 ## Delete configuration and data
 

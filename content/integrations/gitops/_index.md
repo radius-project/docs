@@ -33,3 +33,7 @@ Radius integrates with the following GitOps tools:
 
 - [Argo CD]({{< ref "/integrations/gitops/argocd" >}}): Install the Radius config management plugin so Argo CD Applications can deploy Bicep definitions.
 - [Flux]({{< ref "/integrations/gitops/flux" >}}): Configure a repository with `radius-gitops-config.yaml` so Radius deploys the Bicep files that Flux syncs.
+
+{{% alert title="GitOps in DryRun and Enforce modes" color="info" %}}
+In [internal component authorization]({{< ref "/management/internal-authorization#gitops-deployments" >}}) `Enforce` mode, GitOps is deny-by-default: authorize deployment namespaces in `global.rbac.namespaceMappings` and Flux repositories in `global.rbac.gitopsSources`. [Secret-backed parameters]({{< ref "/integrations/gitops/secret-parameters" >}}) (`spec.parameterReferences`) are refused. `DryRun` logs would-deny previews instead.
+{{% /alert %}}
