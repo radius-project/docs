@@ -160,6 +160,29 @@ When the module you reference is published privately, configure authentication o
 - **Bicep modules in a private OCI registry:** Configure a [`Radius.Core/bicepSettings`]({{< ref "/reference/resources/radius.core/2025-08-01-preview/bicepsettings" >}}) resource that maps the registry hostname to its authentication, then set the Environment's `bicepSettings` property to that resource's ID.
 - **Terraform modules in a private registry:** Configure a [`Radius.Core/terraformSettings`]({{< ref "/reference/resources/radius.core/2025-08-01-preview/terraformsettings" >}}) resource with the registry token, stored in a `Radius.Security/secrets` resource, then set the Environment's `terraformSettings` property to that resource's ID. TerraformSettings authenticates Terraform CLI registries; Terraform modules referenced from a Git repository authenticate through a separate mechanism.
 
+## Use Terraform modules without internet access
+
+If your cluster can't reach the internet, Terraform needs your modules and the providers they use from inside your network. First, turn on Terraform as in [If you use Terraform Recipes]({{< ref "/installation/air-gapped#if-you-use-terraform-recipes" >}}).
+
+1. Host your modules. Host each one as a zip file over HTTPS, or in your Terraform registry. Credentials in `terraformSettings` don't apply to modules from Git.
+1. Build a provider mirror. Run this in each module's folder, then serve the folder as it is on an internal web server:
+
+   ```bash
+   terraform providers mirror -platform=linux_amd64 -platform=linux_arm64 <path>/terraform-providers
+   ```
+
+1. Point the Environment at your mirror. Add this to your Environment's Bicep file, then add `terraformSettings: terraformSettings.id` to the Environment's `properties`:
+
+   {{< rad file="snippets/terraform-mirror.bicep" embed=true marker="//SETTINGS" >}}
+
+1. In your Recipe Pack, use `kind: 'terraform'` and your module's location:
+
+   {{< rad file="snippets/terraform-mirror.bicep" embed=true marker="//RECIPE" >}}
+
+1. Deploy the Environment again, and add `--parameters providerMirror=<provider mirror URL>`.
+
+Images that your modules use must also come from your registry. Many public modules don't let you change the image.
+
 ## Next steps
 
 Now that you can reference existing modules as recipes, learn how to run application containers on other platforms.
