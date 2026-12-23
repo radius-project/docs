@@ -69,3 +69,5 @@ Review these requirements before you contribute:
 Connect with the community on the Radius Discord server:
 
 {{< button link="https://aka.ms/radius/discord" text="Join the Radius Discord" newtab="true" >}}
+
+To follow changes to the Radius documentation, subscribe to the [docs RSS feed]({{< ref path="/" outputFormat="rss" >}}) in a feed reader. It lists every page, most recently changed first, and reports an edited page as a new entry. Each section also has its own feed at `index.xml` under the section's URL, such as the [Getting Started feed]({{< ref path="/getting-started" outputFormat="rss" >}}).
