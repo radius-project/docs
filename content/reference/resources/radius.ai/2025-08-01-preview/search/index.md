@@ -57,15 +57,27 @@ reference. For custom, older, or mixed-version Kubernetes deployments, use
 `search.properties.secrets.name` as the `secretName` and `apiKey` as the key
 in an explicitly authored `secretKeyRef`.
 
+On Amazon OpenSearch Service the connection injects these variables, and
+no API key:
+
+- CONNECTION_SEARCH_ENDPOINT
+- CONNECTION_SEARCH_REGION
+
+The container gets AWS credentials for the domain from its own IAM role,
+which an AWS SDK finds through its default credential chain. Sign each
+request with those credentials and the Region (SigV4, service `es`).
+
 ## Top-Level Properties
 
 | Property | Type | Description |
 |----------|------|-------------|
 | `application` | string | (Optional) The Radius Application ID. `myApplication.id` for example. |
+| `awsIamPolicy` | string | (Read Only) A JSON IAM policy document that grants access to the search service. Set by Recipes whose service authorizes apps with IAM credentials instead of an API key, such as the Amazon OpenSearch Service Recipe in the aws-eks pack. That pack's containers Recipe adds it to the IAM role of each connected container. It isn't injected as an environment variable. |
 | `codeReference` | string | Optional URI to the source code of this resource type. ex: https://github.com/radius-project/radius/blob/4fab87e8127adf1db6f43b7029d5235fbe82c5c9/cmd/controller/main.go#L27 |
 | `connections` | [object](#connections) | Map of connection name to connection data. |
 | `endpoint` | string | The endpoint used to connect to the search service. Mapped from the recipe module's output. |
 | `environment` | string | (Required) The Radius Environment ID. Typically set by the rad CLI. Typically value should be `environment`. |
+| `region` | string | (Read Only) The AWS Region of the Amazon OpenSearch Service domain, for signing requests. Set by the Amazon OpenSearch Service recipe. |
 | `secrets` | [object](#secrets) | (Read-only) Recipe secrets. The reserved `name` sub-property references the managed Radius.Security/secrets resource Radius materializes from the Recipe's `result.secrets`; the other sub-properties declare secret keys whose values are written only into that managed secret (never onto this resource). Consumers bind a key into a container env var via `secretKeyRef`, using `<resource>.properties.secrets.name` as `secretName`. |
 
 ## Object Properties
