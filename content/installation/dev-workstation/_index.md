@@ -173,6 +173,47 @@ extension mycompany
 
 Sharing a common `bicepconfig.json` keeps every developer on the same extension versions.
 
+## Set up a workstation without internet access
+
+If your workstation can't reach the internet, get the Bicep CLI and the Radius Bicep extension from a machine that can, or from your own registry. These steps assume an admin already copied the extension to your registry, as in [Install Radius in an air-gapped cluster]({{< ref "/installation/air-gapped#step-2-copy-the-images" >}}).
+
+### Copy the Bicep CLI
+
+`rad` downloads the Bicep CLI from GitHub the first time it needs it. If your workstation can't reach GitHub, download it on a machine that can:
+
+```bash
+rad bicep download
+```
+
+Then copy `~/.rad/bin/bicep` to the same path on your workstation. Both machines must have the same OS and CPU type.
+
+### Save the Radius extension as a local file
+
+Bicep needs the Radius extension to read your Bicep files. Save it as a local file so Bicep doesn't need to reach any registry. Set `MIRROR` to your registry host and `RADIUS_CHANNEL` to your Radius version, for example `0.63`. If your registry needs a password, run `oras login "$MIRROR"` first.
+
+```bash
+mkdir -p radius && cd radius
+oras pull "$MIRROR/radius-project/bicep-types-radius:$RADIUS_CHANNEL"    # writes types.tgz
+COPYFILE_DISABLE=1 tar -czf radius.tgz types.tgz && rm types.tgz
+cat > bicepconfig.json <<EOF
+{
+  "extensions": {
+    "radius": "./radius.tgz"
+  }
+}
+EOF
+```
+
+Keep your Bicep files in this folder, or in folders under it, so Bicep finds `bicepconfig.json`.
+
+### Use the extension from your registry instead
+
+You can also point `bicepconfig.json` at your registry, for example `"radius": "br:registry.example.com/radius-project/bicep-types-radius:0.63"`. Bicep only reads extensions from registries it trusts, and shows error `BCP446` for others. Trust your registry first:
+
+```bash
+export BICEP_TRUSTED_REGISTRIES=$MIRROR
+```
+
 ## Install the Bicep extension for VS Code
 
 Radius applications are authored in [Bicep](https://learn.microsoft.com/azure/azure-resource-manager/bicep/overview). Visual Studio Code offers the best authoring experience, providing formatting, IntelliSense, and validation for Bicep templates and Radius resource types.
