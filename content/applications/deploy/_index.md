@@ -74,6 +74,29 @@ rad application graph --application my-app
 
 The graph shows the Radius resources, infrastructure created by recipes, and relationships between resources.
 
+## Use images from a private registry
+
+If your cluster can only pull from your own registry, your app's images must come from there too.
+
+1. Copy each image your app uses to your registry. Write Docker Hub images in full. This uses the variables from [step 1]({{< ref "/installation/air-gapped#step-1-set-your-registry" >}}) of the air-gapped install:
+
+   ```bash
+   for src in \
+     docker.io/library/redis:7-alpine    # replace with your images
+   do
+     oras cp "$src" "$MIRROR/${src#*/}"
+   done
+   ```
+
+1. Point your app's images at your registry. For example, `redis:7-alpine` becomes `registry.example.com/library/redis:7-alpine`.
+1. Make sure the Environment's namespace has a pull secret, as in [Create an Environment for a private registry]({{< ref "/management/environments#create-an-environment-for-a-private-registry" >}}).
+1. If your app uses your own Resource Types, add their Bicep extension as a local file. See [Add a team extension]({{< ref "/installation/dev-workstation#add-a-team-extension" >}}).
+1. Deploy, and name the Environment:
+
+   ```bash
+   rad deploy app.bicep --group dev --environment dev
+   ```
+
 ## Troubleshoot deployment errors
 
 Start with the error returned by `rad deploy`. Errors generally occur in one of three stages:

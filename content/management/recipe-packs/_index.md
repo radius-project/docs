@@ -111,6 +111,39 @@ The command prompts for confirmation, removes the Recipe Pack from every Environ
 
 Use `--yes` only in automation where the deletion has already been validated.
 
+## Use Recipes from your own registry
+
+If your cluster can only pull from your own registry, your Recipe Packs must point at Recipes there. First install Radius and copy the core Recipes to your registry, as in [Install Radius in an air-gapped cluster]({{< ref "/installation/air-gapped" >}}). The commands below use the variables from [step 1]({{< ref "/installation/air-gapped#step-1-set-your-registry" >}}) of that guide.
+
+### Point the core Recipes at your registry
+
+Radius uses four core Recipes for containers, persistent volumes, routes, and secrets. Today, Radius can't read these from a registry that needs a password ([radius#14008](https://github.com/radius-project/radius/issues/14008)). Keep them in a repository that allows pulls without a password.
+
+Save this as `recipe-packs.bicep`:
+
+{{< rad file="snippets/recipe-packs.bicep" embed=true >}}
+
+### Add your own Recipes
+
+Under `myRecipes`, add one entry for each of your Resource Types. Publish your Recipes to your registry, for example:
+
+```bash
+rad bicep publish --file redis-cache.bicep --target "br:$MIRROR/recipes/redis-cache:0.1.0"
+```
+
+The default Recipe Pack also has Recipes for Redis, MySQL, PostgreSQL, and RabbitMQ. Those Recipes pull their images from Docker Hub, and you can't change that. Use your own Recipes for those types instead.
+
+### Create the Recipe Packs
+
+Today, `rad deploy` can't create Recipe Packs on their own before an Environment exists ([radius#11006](https://github.com/radius-project/radius/issues/11006)). So the Environment file loads `recipe-packs.bicep` and creates both together. First, create the resource group and your Resource Types:
+
+```bash
+rad group create dev
+rad resource-type create --from-file types.yaml   # only if you have your own Resource Types
+```
+
+Then create the Environment, as in [Create an Environment for a private registry]({{< ref "/management/environments#create-an-environment-for-a-private-registry" >}}).
+
 ## Next steps
 
 Now that Recipe Packs have been created, learn how to use existing modules as recipes.

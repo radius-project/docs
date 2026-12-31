@@ -324,3 +324,6 @@ kubectl -n radius-system get events --field-selector reason=Failed
 Radius is now installed. To use it without internet access:
 
 1. [Set up developer workstations]({{< ref "/installation/dev-workstation#set-up-a-workstation-without-internet-access" >}}) with the Bicep CLI and a local Radius extension.
+1. [Point Recipe Packs at your registry]({{< ref "/management/recipe-packs#use-recipes-from-your-own-registry" >}}), including the core Recipes.
+1. [Create an Environment for a private registry]({{< ref "/management/environments#create-an-environment-for-a-private-registry" >}}).
+1. [Use images from a private registry]({{< ref "/applications/deploy#use-images-from-a-private-registry" >}}) when you deploy apps.
