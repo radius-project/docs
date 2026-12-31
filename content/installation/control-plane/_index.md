@@ -59,6 +59,8 @@ In full mode, `rad initialize` interactively prompts you for all available confi
 
 Use `--full` when the defaults do not match your setup, for example when you want a non-default Environment or namespace, or when you need to configure cloud providers during initialization.
 
+In [internal component authorization]({{< ref "/management/internal-authorization" >}}) `Enforce` mode on an in-cluster installation, `rad initialize` (with or without `--full`) creates `RoleBinding/radius-template-<hash>` in the chosen existing namespace with your Kubernetes credentials. Without permission to create `RoleBinding`s there, it fails and names the `ClusterRole`, `ServiceAccount`, and namespace an administrator must bind.
+
 ## Using `rad install`
 
 Use [`rad install kubernetes`]({{< ref rad_install_kubernetes >}}) to install the control plane. It installs the control plane and registers the default Resource Types, but it does not create a Resource Group, an Environment, or any local files. Use [`rad initialize`](#using-rad-initialize) to also set up a default Resource Group, Environment, Recipe Pack, and Workspace. Optionally use the `--set` flag to customize the installation with [Helm chart options](#customizing-the-installation-with-helm-chart-options):
@@ -78,6 +80,20 @@ Many enterprises leverage intermediate root certificate authorities (CAs) to enh
 ```bash
 rad install kubernetes --set-file global.rootCA.cert=/etc/ssl/your-root-ca.crt
 ```
+
+### Enable internal component authorization
+
+Set `global.rbac.dryRun=true` or `global.rbac.enabled=true` (never both). Either mode sets up `cert-manager` v1.20.0+ and enables internal authentication on `ucp`, `applications-rp`, `dynamic-rp`, `controller`, and `bicep-de`:
+
+```bash
+# DryRun: log would-deny decisions without blocking
+rad install kubernetes --set global.rbac.dryRun=true
+
+# Enforce: block failed checks and use per-Environment identities
+rad install kubernetes --set global.rbac.enabled=true
+```
+
+For certificate options, mode switching, and Environment `RoleBinding`s, see [How to configure internal component authorization]({{< ref "/management/internal-authorization" >}}) and the [External TLS operator contract]({{< ref "/management/internal-authorization/external-tls" >}}).
 
 ## Using Helm
 
@@ -106,13 +122,17 @@ Whether you install with `rad install kubernetes --set` or with Helm directly, t
 | `global.prometheus.path` | `"/metrics"` | Metrics endpoint. |
 | `global.prometheus.port` | `9090` | Metrics port. |
 | `global.rootCA.cert` | | Root CA certificate injected into Radius containers. Use `--set-file global.rootCA.cert=[cert file]`. |
-| `rp.image` | `ghcr.io/radius-project/applications-rp` | Location of the Radius resource provider (RP) image. |
-| `rp.tag` | `latest` | Tag of the Radius resource provider (RP) image. |
+| `global.rbac.dryRun` | `false` | Internal component authorization `DryRun` mode. Can't combine with `global.rbac.enabled=true`. |
+| `global.rbac.enabled` | `false` | Internal component authorization `Enforce` mode. Can't combine with `global.rbac.dryRun=true`. |
+| `global.imageRegistry` | `""` (uses `ghcr.io/radius-project`) | Image registry for all control-plane components. In `DryRun` and `Enforce`, use this instead of per-component overrides on `ucp`, `rp`, `dynamicrp`, and `controller`. |
+| `global.imageTag` | `""` (uses the chart's `appVersion`) | Image tag for all control-plane components. |
+| `rp.image` | `applications-rp` | Location of the Radius resource provider (RP) image (`Off` mode only). |
+| `rp.tag` | `global.imageTag`, then the chart's `appVersion` | Tag of the Radius resource provider (RP) image (`Off` mode only). |
 | `rp.publicEndpointOverride` | `""` | Public endpoint of the Kubernetes cluster. Overrides automatic public endpoint detection. |
-| `de.image` | `ghcr.io/radius-project/deployment-engine` | Location of the Bicep deployment engine (DE) image. |
-| `de.tag` | `latest` | Tag of the Bicep deployment engine (DE) image. |
-| `ucp.image` | `ghcr.io/radius-project/ucpd` | Location of the universal control plane (UCP) image. |
-| `ucp.tag` | `latest` | Tag of the universal control plane (UCP) image. |
+| `de.image` | `deployment-engine` | Location of the Bicep deployment engine (DE) image. In `DryRun` and `Enforce`, a custom image triggers an unverified-pairing warning and must support internal auth protocol v1. |
+| `de.tag` | `global.imageTag`, then the chart's `appVersion` | Tag of the Bicep deployment engine (DE) image. |
+| `ucp.image` | `ucpd` | Location of the universal control plane (UCP) image (`Off` mode only). |
+| `ucp.tag` | `global.imageTag`, then the chart's `appVersion` | Tag of the universal control plane (UCP) image (`Off` mode only). |
 
 ## Next steps
 
