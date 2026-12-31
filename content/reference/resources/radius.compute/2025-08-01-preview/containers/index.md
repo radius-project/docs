@@ -112,7 +112,7 @@ connection. This behavior applies to regular and init containers.
 | `connections` | [object](#connections) | (Optional) Map of resources this container is dependent upon. `db: { source: db.id } for example. |
 | `containers` | [object](#containers) |  |
 | `environment` | string | (Required) The Radius Environment ID. Typically set by the rad CLI. Typically value should be `environment`. |
-| `extensions` | [object](#extensions) | (Optional) Properties for additional functionality. daprSidecar is the only available option. |
+| `extensions` | [object](#extensions) | (Optional) Properties for additional functionality. daprSidecar is the only available option. See [Use Dapr with Radius]({{< ref "/integrations/dapr" >}}). |
 | `hosts` | object | (Read Only) Map of container name to the in-cluster DNS host of that container's Kubernetes Service. Populated for every container that exposes a port, so a multi-container resource publishes all of its Service hosts. Peer containers address a specific container by referencing `<peer>.properties.hosts.<containerName>`. |
 | `platformOptions` | object | (Optional) If enabled by the platform engineer, properties to be passed to the Recipe for the specified platform. |
 | `replicas` | integer | (Optional) The minimum number of replicas for the set of containers. |
