@@ -1,0 +1,59 @@
+{{- /*
+  RSS feed of documentation changes, newest first.
+
+  Hugo's built-in feed lists only regular pages, ordered by weight and dated by
+  front matter. Most pages here are section pages (`_index.md`) without a date,
+  so that feed left out most guides and dated every item 0001-01-01.
+
+  The home and section feeds list their own page and every page and section
+  below it. Each item is dated by its last modification, which Hugo reads from
+  Git because `enableGitInfo` is set. The guid includes that date, so feed
+  readers report an edited page as a new item. Taxonomy and term feeds keep
+  Hugo's selection of pages.
+*/ -}}
+{{- $feed := . }}
+{{- $pages := .Pages }}
+{{- if or .IsHome .IsSection }}
+  {{- $pages = slice }}
+  {{- range site.Pages }}
+    {{- if and (in (slice "home" "section" "page") .Kind) (or (eq . $feed) (.IsDescendant $feed)) }}
+      {{- $pages = $pages | append . }}
+    {{- end }}
+  {{- end }}
+{{- end }}
+{{- $pages = sort $pages "Lastmod" "desc" }}
+{{- $limit := site.Config.Services.RSS.Limit }}
+{{- if ge $limit 1 }}
+  {{- $pages = $pages | first $limit }}
+{{- end }}
+{{- printf "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?>" | safeHTML }}
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>{{ if eq .Title site.Title }}{{ site.Title }}{{ else }}{{ with .Title }}{{ . }} on {{ end }}{{ site.Title }}{{ end }}</title>
+    <link>{{ .Permalink }}</link>
+    <description>Recently changed pages {{ if ne .Title site.Title }}{{ with .Title }}in {{ . }} {{ end }}{{ end }}on {{ site.Title }}</description>
+    <generator>Hugo</generator>
+    <language>{{ site.Language.Locale }}</language>
+    {{- range first 1 $pages }}
+      {{- if not .Lastmod.IsZero }}
+    <lastBuildDate>{{ .Lastmod.Format "Mon, 02 Jan 2006 15:04:05 -0700" | safeHTML }}</lastBuildDate>
+      {{- end }}
+    {{- end }}
+    {{- with .OutputFormats.Get "RSS" }}
+    {{ printf "<atom:link href=%q rel=\"self\" type=%q />" .Permalink .MediaType | safeHTML }}
+    {{- end }}
+    {{- range $pages }}
+    <item>
+      <title>{{ .Title }}</title>
+      <link>{{ .Permalink }}</link>
+      {{- if not .Lastmod.IsZero }}
+      <pubDate>{{ .Lastmod.Format "Mon, 02 Jan 2006 15:04:05 -0700" | safeHTML }}</pubDate>
+      <guid isPermaLink="false">{{ .Permalink }}#{{ .Lastmod.UTC.Format "2006-01-02T15:04:05Z" }}</guid>
+      {{- else }}
+      <guid>{{ .Permalink }}</guid>
+      {{- end }}
+      <description>{{ with .Description }}{{ . }}{{ else }}{{ .Summary | transform.XMLEscape | safeHTML }}{{ end }}</description>
+    </item>
+    {{- end }}
+  </channel>
+</rss>
